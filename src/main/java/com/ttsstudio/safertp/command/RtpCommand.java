@@ -380,7 +380,8 @@ public class RtpCommand implements CommandExecutor {
                     });
                 }).exceptionally(ex -> {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    if (cause instanceof NoSafeLocationException) {
+                    if (cause instanceof NoSafeLocationException nsl) {
+                        warnNoSite(nsl);
                         ChatPrefix.send(player, identity, msg("rtp-no-safe-location"));
                     } else {
                         PluginLog.of(plugin).error("RTP search error", ex);
@@ -405,6 +406,18 @@ public class RtpCommand implements CommandExecutor {
             com.ttsstudio.safertp.safety.RtpStats.count(world.getName(), "cache-stale");
             return fromCache(world, config);
         });
+    }
+
+    private final java.util.Map<String, Long> lastNoSiteWarn = new ConcurrentHashMap<>();
+
+    /** A world that runs out of spots (the End, mostly void): tell the console, at most once per 5 minutes. */
+    private void warnNoSite(NoSafeLocationException e) {
+        long now = System.currentTimeMillis();
+        Long last = lastNoSiteWarn.get(e.worldName());
+        if (last != null && now - last < 5 * 60_000L) return;
+        lastNoSiteWarn.put(e.worldName(), now);
+        PluginLog.of(plugin).warn("No safe spot in '{}' after {} attempts: raise max-attempts for it in worlds.yml "
+            + "(/rtp info shows why spots were discarded).", e.worldName(), e.attempts());
     }
 
     /** Per-world flag on the player: has already done an RTP there (first-max-radius no longer applies). */

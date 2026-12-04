@@ -25,7 +25,12 @@ public class VaultHook {
         return economy.has(player, amount);
     }
 
-    public void withdraw(Player player, double amount) {
-        economy.withdrawPlayer(player, amount);
+    /** @return true when the money was taken */
+    public boolean withdraw(Player player, double amount) {
+        return economy.withdrawPlayer(player, amount).transactionSuccess();
+    }
+
+    public void deposit(Player player, double amount) {
+        economy.depositPlayer(player, amount);
     }
 }

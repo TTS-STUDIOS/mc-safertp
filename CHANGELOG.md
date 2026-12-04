@@ -6,6 +6,21 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-12-04
+
+### Fixed
+
+- The arrival protection now protects: all damage is cancelled for `arrival.invulnerability-seconds` (void and /kill excepted) instead of only setting the normal damage blink, which let most hits through. It ends early when the player hits a player or a mob.
+- Cached spots are checked again when used (chunk, floor, hazards, border, WorldGuard, claims) and dropped after `cache.ttl-minutes` (30) or when their world unloads.
+- A landing spot is refused on or within `claims-margin` chunks (2) of a ClaimsForge claim; `respect: [worldguard, claimsforge]`.
+- The Nether portal of `portal-rtp` takes the same path as /rtp: play-time requirement, one search at a time, `/rtp back`, arrival protection; blocked players are pushed back.
+- One step in any direction from the landing spot may not be lava, a hazard or a drop of more than 3 blocks; in the End the 5x5 floor must be solid.
+- The cost is charged right before the trip and the trip only happens if the money was taken; it is refunded if the teleport fails.
+
+### Added
+
+- `/rtp info` (admin): cached spots per world and how many spots were discarded, by reason.
+
 ## [1.9.2] — 2026-11-27
 
 ### Added

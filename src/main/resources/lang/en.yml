@@ -16,6 +16,8 @@ rtp-playtime-needed: "<red>You need <hours> more h of play time to /rtp to <worl
 rtp-no-safe-location: "<red>No safe location found. Please try again."
 rtp-cost: "<yellow><amount> was charged from your balance for the RTP."
 rtp-not-enough-money: "<red>You need <amount> to use /rtp."
+arrival-protection-ended: "<gray>You are no longer protected."
+rtp-cost-failed: "<red>The payment did not go through. No teleport."
 rtp-player-not-found: "<red>Player '<player>' not found."
 rtp-other-success: "<green>You teleported <player> to <world>."
 reload-success: "<green>SafeRTP reloaded successfully."

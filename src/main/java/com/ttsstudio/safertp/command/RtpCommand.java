@@ -69,6 +69,16 @@ public class RtpCommand implements CommandExecutor {
             return true;
         }
 
+        // /rtp info
+        if (args.length >= 1 && args[0].equalsIgnoreCase("info")) {
+            if (!sender.hasPermission("safertp.admin")) {
+                ChatPrefix.send(sender, identity, msg("rtp-no-permission"));
+                return true;
+            }
+            sendInfo(sender);
+            return true;
+        }
+
         // /rtp back
         if (args.length >= 1 && args[0].equalsIgnoreCase("back")) {
             return handleBack(sender);
@@ -125,6 +135,18 @@ public class RtpCommand implements CommandExecutor {
 
         doRtp(player, world, false);
         return true;
+    }
+
+    /** Cached spots and why spots were thrown away since the last restart (admin). */
+    private void sendInfo(CommandSender sender) {
+        sender.sendMessage("SafeRTP: spots in cache / discarded since start");
+        for (WorldConfig c : plugin.getWorldConfigRegistry().all()) {
+            int n = plugin.getLocationCache() == null ? 0 : plugin.getLocationCache().size(c.worldName());
+            sender.sendMessage(" " + c.worldName() + ": " + n + " cached");
+        }
+        var stats = com.ttsstudio.safertp.safety.RtpStats.snapshot();
+        if (stats.isEmpty()) sender.sendMessage(" no spot discarded yet");
+        stats.forEach((k, v) -> sender.sendMessage(" " + k.replace('|', ' ') + ": " + v));
     }
 
     /** The destination menu; false when no world can be offered (the plain /rtp runs instead). */
@@ -220,6 +242,25 @@ public class RtpCommand implements CommandExecutor {
         return wg != null && wg.isPvpDenied(player.getLocation()) ? 0 : reg.getWarmupSeconds();
     }
 
+    /** True (and tells the player) when they lack the play time for {@code world}; shared with the portal. */
+    public boolean playtimeBlocked(Player player, World world) {
+        double missing = PlaytimeGate.missingHours(player.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE),
+            plugin.getConfigManager().minPlaytimeHours(world.getName()));
+        if (missing > 0 && !player.hasPermission("safertp.bypass.playtime") && !player.hasPermission("safertp.admin")) {
+            ChatPrefix.send(player, identity, msg("rtp-playtime-needed")
+                .replace("<hours>", PlaytimeGate.format(missing)).replace("<world>", worldName(world)));
+            return true;
+        }
+        return false;
+    }
+
+    /** One search per player at a time; false when they already have one running. */
+    public boolean beginSearch(UUID id) { return searching.add(id); }
+
+    public void endSearch(UUID id) { searching.remove(id); }
+
+    public boolean isSearching(UUID id) { return searching.contains(id); }
+
     private void doRtp(Player player, World world, boolean bypassCooldown) {
         var optConfig = plugin.getWorldConfigRegistry().get(world.getName());
         if (optConfig.isEmpty() || !optConfig.get().enabled()) {
@@ -227,13 +268,7 @@ public class RtpCommand implements CommandExecutor {
             return;
         }
         WorldConfig config = optConfig.get();
-        double missing = PlaytimeGate.missingHours(player.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE),
-            plugin.getConfigManager().minPlaytimeHours(world.getName()));
-        if (missing > 0 && !player.hasPermission("safertp.bypass.playtime") && !player.hasPermission("safertp.admin")) {
-            ChatPrefix.send(player, identity, msg("rtp-playtime-needed")
-                .replace("<hours>", PlaytimeGate.format(missing)).replace("<world>", worldName(world)));
-            return;
-        }
+        if (playtimeBlocked(player, world)) return;
         final boolean firstTrip = config.hasFirstTrip() && !hasTravelled(player, world);
         final WorldConfig searchConfig = firstTrip ? config.firstTrip() : config;
 
@@ -268,24 +303,18 @@ public class RtpCommand implements CommandExecutor {
         plugin.getWarmupManager().start(player,
             warmupFor(player), () -> {
 
-                // The cache holds spots of the full radius, so a first trip always searches.
-                Optional<Location> cached = !firstTrip && plugin.getLocationCache() != null
-                        && plugin.getConfigManager().cacheEnabled()
-                    ? plugin.getLocationCache().poll(finalWorld.getName())
-                    : Optional.empty();
-
-                CompletableFuture<Location> locationFuture;
-                if (cached.isPresent()) {
-                    locationFuture = CompletableFuture.completedFuture(cached.get());
-                } else {
-                    if (!searching.add(player.getUniqueId())) {
-                        Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
-                        return;
-                    }
+                final boolean useCache = !firstTrip && plugin.getLocationCache() != null
+                        && plugin.getConfigManager().cacheEnabled();
+                if (!searching.add(player.getUniqueId())) {
                     Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
-                    locationFuture = LocationFinder.findSafe(finalWorld, searchConfig, plugin.getWorldGuardHook());
-                    locationFuture.whenComplete((loc, ex) -> searching.remove(player.getUniqueId()));
+                    return;
                 }
+                Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
+                // The cache holds spots of the full radius, so a first trip always searches.
+                CompletableFuture<Location> locationFuture = useCache
+                    ? fromCache(finalWorld, config)
+                    : LocationFinder.findSafe(finalWorld, searchConfig, plugin.getRegionGuard());
+                locationFuture.whenComplete((loc, ex) -> searching.remove(player.getUniqueId()));
 
                 locationFuture.thenAccept(loc -> {
                     // Capture pre-teleport location so /rtp back can undo this jump.
@@ -294,19 +323,28 @@ public class RtpCommand implements CommandExecutor {
                         store.capture(player.getUniqueId(), player.getLocation());
                     }
 
+                    // Charge right before the trip, and only go if the money was taken.
+                    final boolean charge = config.cost() > 0 && vault != null
+                        && !player.hasPermission("safertp.bypass.cost");
+                    if (charge && !vault.withdraw(player, config.cost())) {
+                        if (store != null) store.clear(player.getUniqueId());
+                        ChatPrefix.send(player, identity,
+                            msg("rtp-not-enough-money").replace("<amount>",
+                                String.format(java.util.Locale.ROOT, "%.2f", config.cost())));
+                        return;
+                    }
+
                     PaperLib.teleportAsync(player, loc).thenAccept(success -> {
                         if (!success) {
-                            // Roll back the back-capture if the teleport actually failed.
+                            // Roll back the back-capture and the charge if the teleport actually failed.
                             if (store != null) {
                                 store.clear(player.getUniqueId());
                             }
+                            if (charge) vault.deposit(player, config.cost());
                             return;
                         }
 
-                        // Withdraw cost
-                        if (config.cost() > 0 && vault != null
-                                && !player.hasPermission("safertp.bypass.cost")) {
-                            vault.withdraw(player, config.cost());
+                        if (charge) {
                             ChatPrefix.send(player, identity,
                                 msg("rtp-cost").replace("<amount>",
                                     String.format(java.util.Locale.ROOT, "%.2f", config.cost())));
@@ -352,6 +390,23 @@ public class RtpCommand implements CommandExecutor {
             });
     }
 
+    /**
+     * The next cached spot, checked again as it comes out (it may be hours old: lava, a claim, a regenerated
+     * world); a spot that fails is thrown away and the next one tried, then a fresh search.
+     */
+    private CompletableFuture<Location> fromCache(World world, WorldConfig config) {
+        Optional<Location> next = plugin.getLocationCache().poll(world.getName());
+        if (next.isEmpty()) {
+            return LocationFinder.findSafe(world, config, plugin.getRegionGuard());
+        }
+        Location spot = next.get();
+        return LocationFinder.recheck(world, spot, config, plugin.getRegionGuard()).thenCompose(ok -> {
+            if (ok) return CompletableFuture.completedFuture(spot);
+            com.ttsstudio.safertp.safety.RtpStats.count(world.getName(), "cache-stale");
+            return fromCache(world, config);
+        });
+    }
+
     /** Per-world flag on the player: has already done an RTP there (first-max-radius no longer applies). */
     private NamespacedKey travelledKey(World world) {
         return new NamespacedKey(plugin, "travelled_" + world.getName().toLowerCase(java.util.Locale.ROOT)
@@ -366,10 +421,11 @@ public class RtpCommand implements CommandExecutor {
         player.getPersistentDataContainer().set(travelledKey(world), PersistentDataType.BYTE, (byte) 1);
     }
 
-    private void applyArrivalEffects(Player player, Location loc) {
+    /** Protection, particles and sound for a player who just landed (command and portal). */
+    public void applyArrivalEffects(Player player, Location loc) {
         int invuln = plugin.getConfigManager().arrivalInvulnerabilitySeconds();
         if (invuln > 0) {
-            player.setNoDamageTicks(invuln * 20);
+            plugin.getArrivalShield().grant(player.getUniqueId(), invuln * 1000L);
         }
 
         if (plugin.getConfigManager().arrivalParticlesEnabled()) {

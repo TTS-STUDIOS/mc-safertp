@@ -72,7 +72,8 @@ back:
 # ============================================================
 # Applied immediately after a successful RTP teleport.
 arrival:
-  # Seconds of invulnerability (no-damage ticks) on landing. 0 = disabled.
+  # Seconds of protection on landing: ALL damage is cancelled (void and /kill
+  # excepted). It ends early when the player hits a player or a mob. 0 = disabled.
   invulnerability-seconds: 5
   particles:
     enabled: true
@@ -94,6 +95,18 @@ cache:
   enabled: true
   size-per-world: 6
   refill-threshold: 2
+  # A cached spot is checked again (chunk, floor, claims) when it is used, and
+  # dropped if it waited longer than this.
+  ttl-minutes: 30
+
+# ============================================================
+# LAND TO KEEP OUT OF  (v1.10.0)
+# ============================================================
+# A landing spot is refused when it is inside land owned by one of these
+# plugins (only the ones installed count): worldguard, claimsforge.
+respect: [worldguard, claimsforge]
+# ClaimsForge: also refuse spots this many chunks (16 blocks each) around a claim.
+claims-margin: 2
 
 # ============================================================
 # BIOME DISCOVERY  (v1.2.0)

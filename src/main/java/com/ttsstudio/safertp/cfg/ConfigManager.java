@@ -57,6 +57,19 @@ public final class ConfigManager {
     public int     cacheSizePerWorld()    { return cfg.getInt("cache.size-per-world", 6); }
     public int     cacheRefillThreshold() { return cfg.getInt("cache.refill-threshold", 2); }
 
+    /** Minutes a cached spot may wait before it is thrown away unused. */
+    public int     cacheTtlMinutes()      { return Math.max(1, cfg.getInt("cache.ttl-minutes", 30)); }
+
+    // ─── Land to keep out of ──────────────────────────────────────────────────
+    /** Plugins whose land a landing spot must not touch: worldguard, claimsforge. */
+    public java.util.List<String> respect() {
+        java.util.List<String> l = cfg.isList("respect") ? cfg.getStringList("respect")
+            : java.util.List.of("worldguard", "claimsforge");
+        return l.stream().map(x -> x.toLowerCase(java.util.Locale.ROOT)).toList();
+    }
+    /** Chunks around a claim a landing spot must also stay away from. */
+    public int     claimsMargin()         { return Math.max(0, cfg.getInt("claims-margin", 2)); }
+
     // ─── Biome discovery ──────────────────────────────────────────────────────
     public boolean discoveryEnabled()      { return cfg.getBoolean("discovery.enabled", true); }
     public boolean discoverySoundEnabled() { return cfg.getBoolean("discovery.sound.enabled", true); }

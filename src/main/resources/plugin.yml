@@ -11,11 +11,12 @@ softdepend:
   - Vault
   - PlaceholderAPI
   - WorldGuard
+  - ClaimsForge
 
 commands:
   rtp:
     description: Teleport to a random safe location
-    usage: /rtp [world] | /rtp back | /rtp other <player> | /rtp reload
+    usage: /rtp [world] | /rtp back | /rtp other <player> | /rtp info | /rtp reload
     permission: safertp.use
     aliases: [randomtp, wild]
 

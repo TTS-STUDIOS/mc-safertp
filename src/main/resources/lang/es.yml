@@ -16,6 +16,8 @@ rtp-playtime-needed: "<red>Te faltan <hours> h de juego para viajar a <world> co
 rtp-no-safe-location: "<red>No se encontró una ubicación segura. Inténtalo de nuevo."
 rtp-cost: "<yellow>Se cobraron <amount> del saldo para el RTP."
 rtp-not-enough-money: "<red>Necesitas <amount> para usar /rtp."
+arrival-protection-ended: "<gray>Ya no estás protegido."
+rtp-cost-failed: "<red>El cobro no ha salido. No se viaja."
 rtp-player-not-found: "<red>Jugador '<player>' no encontrado."
 rtp-other-success: "<green>Teletransportaste a <player> a <world>."
 reload-success: "<green>SafeRTP recargado correctamente."

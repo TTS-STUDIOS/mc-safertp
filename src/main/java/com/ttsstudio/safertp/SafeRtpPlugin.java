@@ -41,6 +41,9 @@ public final class SafeRtpPlugin extends JavaPlugin {
     private WorldGuardHook worldGuardHook;
     private LocationCache locationCache;
     private BiomeDiscoveryTracker discoveryTracker;
+    private final com.ttsstudio.safertp.safety.ArrivalShield arrivalShield = new com.ttsstudio.safertp.safety.ArrivalShield();
+    private com.ttsstudio.safertp.integration.RegionGuard regionGuard;
+    private RtpCommand rtpCommand;
 
     @Override
     public void onEnable() {
@@ -66,9 +69,7 @@ public final class SafeRtpPlugin extends JavaPlugin {
             t -> backLocationStore.purgeExpired(),
             BACK_PURGE_INTERVAL_TICKS, BACK_PURGE_INTERVAL_TICKS);
 
-        locationCache = new LocationCache(
-            configManager.cacheSizePerWorld(),
-            configManager.cacheRefillThreshold());
+        locationCache = newCache();
 
         // Background cache refill — at most one new search per tick, and the searches
         // still running count towards the cache size (see CacheRefiller).
@@ -78,7 +79,7 @@ public final class SafeRtpPlugin extends JavaPlugin {
             () -> configManager.cacheSizePerWorld(),
             wc -> {
                 org.bukkit.World w = org.bukkit.Bukkit.getWorld(wc.worldName());
-                return w == null ? null : LocationFinder.findSafe(w, wc, worldGuardHook);
+                return w == null ? null : LocationFinder.findSafe(w, wc, regionGuard);
             });
         // Global on Folia: it only starts searches; each search reads its chunk on that chunk's region.
         com.ttsstudio.sdk.scheduler.Scheduler.globalTimer(this, t -> {
@@ -103,12 +104,15 @@ public final class SafeRtpPlugin extends JavaPlugin {
         if (worldGuardHook != null) {
             PluginLog.of(this).info("WorldGuard region protection hooked.");
         }
+        buildRegionGuard();
 
         getServer().getPluginManager().registerEvents(new WarmupListener(this), this);
         getServer().getPluginManager().registerEvents(new PortalRtpListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.ttsstudio.safertp.listener.ArrivalShieldListener(this), this);
         getServer().getPluginManager().registerEvents(guiRouter, this);
 
         var rtpExecutor = new RtpCommand(this);
+        rtpCommand = rtpExecutor;
         var cmd = getCommand("rtp");
         if (cmd != null) {
             cmd.setExecutor(rtpExecutor);
@@ -149,9 +153,28 @@ public final class SafeRtpPlugin extends JavaPlugin {
         configManager.reload();
         messageManager.reload();
         worldConfigRegistry.load();
-        locationCache = new LocationCache(
-            configManager.cacheSizePerWorld(),
-            configManager.cacheRefillThreshold());
+        locationCache = newCache();
+        buildRegionGuard();
+    }
+
+    private LocationCache newCache() {
+        return new LocationCache(configManager.cacheSizePerWorld(), configManager.cacheRefillThreshold(),
+            configManager.cacheTtlMinutes() * 60_000L, System::currentTimeMillis);
+    }
+
+    /** The land a landing spot must stay out of: what {@code respect:} lists and is installed. */
+    private void buildRegionGuard() {
+        java.util.List<String> respect = configManager.respect();
+        java.util.List<com.ttsstudio.safertp.integration.RegionGuard> guards = new java.util.ArrayList<>();
+        if (worldGuardHook != null && respect.contains("worldguard")) guards.add(worldGuardHook);
+        if (respect.contains("claimsforge")) {
+            var claims = com.ttsstudio.safertp.integration.ClaimsHook.setup(configManager.claimsMargin());
+            if (claims != null) {
+                guards.add(claims);
+                PluginLog.of(this).info("ClaimsForge claims respected (margin {} chunks).", configManager.claimsMargin());
+            }
+        }
+        regionGuard = com.ttsstudio.safertp.integration.RegionGuard.all(guards);
     }
 
     public ConfigManager getConfigManager()            { return configManager; }
@@ -165,6 +188,9 @@ public final class SafeRtpPlugin extends JavaPlugin {
     public BackLocationStore getBackLocationStore()    { return backLocationStore; }
     public VaultHook getVaultHook()                    { return vaultHook; }
     public WorldGuardHook getWorldGuardHook()          { return worldGuardHook; }
+    public com.ttsstudio.safertp.safety.ArrivalShield getArrivalShield() { return arrivalShield; }
+    public com.ttsstudio.safertp.integration.RegionGuard getRegionGuard() { return regionGuard; }
+    public RtpCommand getRtpCommand()                  { return rtpCommand; }
     public LocationCache getLocationCache()            { return locationCache; }
     public BiomeDiscoveryTracker getDiscoveryTracker() { return discoveryTracker; }
 }

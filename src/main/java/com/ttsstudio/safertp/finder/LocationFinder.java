@@ -1,7 +1,7 @@
 package com.ttsstudio.safertp.finder;
 
 import com.ttsstudio.safertp.config.WorldConfig;
-import com.ttsstudio.safertp.integration.WorldGuardHook;
+import com.ttsstudio.safertp.integration.RegionGuard;
 import com.ttsstudio.safertp.safety.SafetyChecker;
 import io.papermc.lib.PaperLib;
 import org.bukkit.HeightMap;
@@ -23,7 +23,7 @@ public final class LocationFinder {
     }
 
     public static CompletableFuture<Location> findSafe(World world, WorldConfig config,
-                                                        @Nullable WorldGuardHook wgHook) {
+                                                        @Nullable RegionGuard wgHook) {
         CompletableFuture<Location> future = new CompletableFuture<>();
         attemptFind(world, config, wgHook, 0, future);
         return future;
@@ -35,7 +35,7 @@ public final class LocationFinder {
     }
 
     private static void attemptFind(World world, WorldConfig config,
-                                     @Nullable WorldGuardHook wgHook,
+                                     @Nullable RegionGuard wgHook,
                                      int attempt, CompletableFuture<Location> future) {
         if (future.isDone()) return;
         if (attempt >= config.maxAttempts()) {
@@ -52,7 +52,7 @@ public final class LocationFinder {
         int x = config.centerX() + (int) (radius * Math.cos(angle));
         int z = config.centerZ() + (int) (radius * Math.sin(angle));
 
-        PaperLib.getChunkAtAsync(world, x >> 4, z >> 4, true)
+        loadAround(world, x, z)
             .thenAccept(chunk -> com.ttsstudio.sdk.scheduler.Scheduler.onLocation(owner(),
                 new Location(world, x, 64, z), () -> {
                 Location candidate;
@@ -78,6 +78,36 @@ public final class LocationFinder {
                 attemptFind(world, config, wgHook, attempt + 1, future);
                 return null;
             });
+    }
+
+    /** The chunks under the 5x5 ring around a spot, so reading its neighbours never loads one synchronously. */
+    private static CompletableFuture<Void> loadAround(World world, int x, int z) {
+        java.util.List<CompletableFuture<?>> loads = new java.util.ArrayList<>();
+        for (int cx = (x - 2) >> 4; cx <= (x + 2) >> 4; cx++) {
+            for (int cz = (z - 2) >> 4; cz <= (z + 2) >> 4; cz++) {
+                loads.add(PaperLib.getChunkAtAsync(world, cx, cz, true));
+            }
+        }
+        return CompletableFuture.allOf(loads.toArray(new CompletableFuture[0]));
+    }
+
+    /** A spot taken from the cache: load its chunks and run the whole safety check again. */
+    public static CompletableFuture<Boolean> recheck(World world, Location spot, WorldConfig config,
+                                                      @Nullable RegionGuard guard) {
+        CompletableFuture<Boolean> out = new CompletableFuture<>();
+        loadAround(world, spot.getBlockX(), spot.getBlockZ())
+            .thenAccept(v -> com.ttsstudio.sdk.scheduler.Scheduler.onLocation(owner(), spot, () -> {
+                try {
+                    out.complete(SafetyChecker.isSafe(spot, config, guard));
+                } catch (RuntimeException e) {
+                    out.complete(false);
+                }
+            }))
+            .exceptionally(ex -> {
+                out.complete(false);
+                return null;
+            });
+        return out;
     }
 
     /**

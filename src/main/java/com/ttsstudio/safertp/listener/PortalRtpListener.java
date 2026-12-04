@@ -35,6 +35,7 @@ import java.util.Optional;
 public final class PortalRtpListener implements Listener {
 
     public static final String COOLDOWN_KEY = "portal-rtp";
+    private static final String BLOCKED_KEY = "portal-rtp-blocked";
 
     private final SafeRtpPlugin plugin;
 
@@ -76,20 +77,41 @@ public final class PortalRtpListener implements Listener {
             return;
         }
 
+        // Same rules as /rtp: play time, one search at a time, back and arrival protection.
+        com.ttsstudio.safertp.command.RtpCommand rtp = plugin.getRtpCommand();
+        if (cooldowns.isOnCooldown(player.getUniqueId(), BLOCKED_KEY)) return;
+        if (rtp.playtimeBlocked(player, target)) {
+            cooldowns.setCooldown(player.getUniqueId(), BLOCKED_KEY, 3);
+            player.setVelocity(player.getLocation().getDirection().setY(0).multiply(-0.8).setY(0.35));
+            return;
+        }
+        if (!rtp.beginSearch(player.getUniqueId())) return;
+
         ChatPrefix.send(player, identity, msg("portal-rtp-searching"));
-        LocationFinder.findSafe(target, worldCfg.get(), plugin.getWorldGuardHook())
-            .thenAccept(loc -> PaperLib.teleportAsync(player, loc, PlayerTeleportEvent.TeleportCause.NETHER_PORTAL)
+        LocationFinder.findSafe(target, worldCfg.get(), plugin.getRegionGuard())
+            .whenComplete((l, e) -> rtp.endSearch(player.getUniqueId()))
+            .thenAccept(loc -> {
+                var store = plugin.getBackLocationStore();
+                if (store != null && plugin.getConfigManager().backEnabled()) {
+                    store.capture(player.getUniqueId(), player.getLocation());
+                }
+                PaperLib.teleportAsync(player, loc, PlayerTeleportEvent.TeleportCause.NETHER_PORTAL)
                 .thenAccept(success -> {
-                    if (!success) return;
+                    if (!success) {
+                        if (store != null) store.clear(player.getUniqueId());
+                        return;
+                    }
                     if (!player.hasPermission("safertp.bypass.cooldown") && redirect.cooldownSeconds() > 0) {
                         cooldowns.setCooldown(player.getUniqueId(), COOLDOWN_KEY, redirect.cooldownSeconds());
                     }
+                    rtp.applyArrivalEffects(player, loc);
                     ChatPrefix.send(player, identity,
                         msg("portal-rtp-success")
                             .replace("<x>", String.valueOf(loc.getBlockX()))
                             .replace("<y>", String.valueOf(loc.getBlockY()))
                             .replace("<z>", String.valueOf(loc.getBlockZ())));
-                }))
+                });
+            })
             .exceptionally(ex -> {
                 Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                 if (cause instanceof NoSafeLocationException) {

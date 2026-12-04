@@ -12,7 +12,7 @@ import org.bukkit.Location;
 
 import java.util.logging.Logger;
 
-public class WorldGuardHook {
+public class WorldGuardHook implements RegionGuard {
 
     private static final Logger LOGGER = Logger.getLogger("SafeRTP");
 
@@ -48,6 +48,7 @@ public class WorldGuardHook {
             BukkitAdapter.adapt(loc), (RegionAssociable) null, Flags.PVP) == StateFlag.State.DENY;
     }
 
+    @Override
     public boolean isInProtectedRegion(Location loc) {
         if (loc.getWorld() == null) return false;
         RegionManager regions = regionContainer.get(BukkitAdapter.adapt(loc.getWorld()));

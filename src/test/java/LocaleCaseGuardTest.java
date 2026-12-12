@@ -13,11 +13,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Case changes must not follow the server's locale: in Turkish "pink".toUpperCase()
- * is "PİNK", so enum lookups fail and config values are silently ignored.
- * Use java.util.Locale.ROOT.
- */
 class LocaleCaseGuardTest {
 
     @Test

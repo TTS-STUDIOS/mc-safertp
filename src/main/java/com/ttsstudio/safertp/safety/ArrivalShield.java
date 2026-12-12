@@ -5,7 +5,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
-/** "Protected until" per player after an RTP arrival; ends early when the player attacks. */
 public final class ArrivalShield {
 
     private final Map<UUID, Long> until = new ConcurrentHashMap<>();
@@ -31,7 +30,6 @@ public final class ArrivalShield {
         return false;
     }
 
-    /** @return true if the player was protected and now is not */
     public boolean end(UUID id) {
         return until.remove(id) != null;
     }

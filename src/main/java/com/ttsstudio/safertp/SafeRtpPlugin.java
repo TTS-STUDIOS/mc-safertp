@@ -28,7 +28,7 @@ import java.time.Duration;
 
 public final class SafeRtpPlugin extends JavaPlugin {
 
-    private static final long BACK_PURGE_INTERVAL_TICKS = 20L * 60L; // every 60s
+    private static final long BACK_PURGE_INTERVAL_TICKS = 20L * 60L;
 
     private ConfigManager configManager;
     private final com.ttsstudio.sdk.gui.GuiClickRouter guiRouter = new com.ttsstudio.sdk.gui.GuiClickRouter();
@@ -71,8 +71,6 @@ public final class SafeRtpPlugin extends JavaPlugin {
 
         locationCache = newCache();
 
-        // Background cache refill — at most one new search per tick, and the searches
-        // still running count towards the cache size (see CacheRefiller).
         CacheRefiller refiller = new CacheRefiller(
             () -> locationCache,
             () -> new java.util.ArrayList<>(worldConfigRegistry.all()),
@@ -81,11 +79,7 @@ public final class SafeRtpPlugin extends JavaPlugin {
                 org.bukkit.World w = org.bukkit.Bukkit.getWorld(wc.worldName());
                 return w == null ? null : LocationFinder.findSafe(w, wc, regionGuard);
             });
-        // Global on Folia: it only starts searches; each search reads its chunk on that chunk's region.
         com.ttsstudio.sdk.scheduler.Scheduler.globalTimer(this, t -> {
-            // Guard the whole per-tick body: an uncaught exception here would
-            // make the Bukkit scheduler silently cancel this repeating task,
-            // permanently disabling the cache refill for the server's lifetime.
             try {
                 if (configManager.cacheEnabled()) refiller.tick();
             } catch (RuntimeException e) {
@@ -162,7 +156,6 @@ public final class SafeRtpPlugin extends JavaPlugin {
             configManager.cacheTtlMinutes() * 60_000L, System::currentTimeMillis);
     }
 
-    /** The land a landing spot must stay out of: what {@code respect:} lists and is installed. */
     private void buildRegionGuard() {
         java.util.List<String> respect = configManager.respect();
         java.util.List<com.ttsstudio.safertp.integration.RegionGuard> guards = new java.util.ArrayList<>();
@@ -180,7 +173,6 @@ public final class SafeRtpPlugin extends JavaPlugin {
     public ConfigManager getConfigManager()            { return configManager; }
     public com.ttsstudio.sdk.gui.GuiClickRouter guiRouter() { return guiRouter; }
     public MessageManager getMessages()                { return messageManager; }
-    /** Back-compat alias — call sites using .getString() compile unchanged. */
     public MessageManager getMessagesConfig()          { return messageManager; }
     public WorldConfigRegistry getWorldConfigRegistry(){ return worldConfigRegistry; }
     public CooldownManager getCooldownManager()        { return cooldownManager; }

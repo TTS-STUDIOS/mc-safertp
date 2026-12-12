@@ -4,7 +4,6 @@ import org.bukkit.Location;
 
 import java.util.List;
 
-/** Something that owns land a random teleport must not land on (WorldGuard, ClaimsForge). */
 public interface RegionGuard {
 
     boolean isInProtectedRegion(Location loc);

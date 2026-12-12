@@ -5,10 +5,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Map;
 
-/**
- * Thin facade around the SDK's {@link LocaleManager}. Existing call sites
- * continue to use {@code plugin.getMessagesConfig().getString(...)} without change.
- */
 public final class MessageManager {
 
     private static final String FALLBACK_LOCALE = "en";
@@ -35,16 +31,11 @@ public final class MessageManager {
         return locales.get(key, p1, v1, p2, v2);
     }
 
-    /** The lang value for {@code key}, or null when no lang file defines it. */
     public String optional(String key) {
         String v = locales.raw(key);
         return v.startsWith("<red>[missing: ") ? null : v;
     }
 
-    /**
-     * Back-compat bridge for legacy call sites that used
-     * {@code plugin.getMessagesConfig().getString("key", "")}.
-     */
     public String getString(String key, @SuppressWarnings("unused") String def) {
         return locales.get(key);
     }

@@ -20,20 +20,13 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
-/**
- * /rtp without a world: one button per enabled world the player may use (config {@code menu}),
- * with its wait and cost. The title is MiniMessage: a pack glyph or {@code <lang_or>} draws the
- * background and the SDK leaves the glass frame out.
- */
 public final class RtpMenu {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
-    /** What one button shows; {@code slot} from config, -1 when the world has none. */
     public record Entry(String world, String name, int slot, String icon, long waitSeconds, double cost,
                         int minRadius, int maxRadius) {}
 
-    /** Menu settings from config.yml {@code menu:}. */
     public record Settings(boolean enabled, int rows, String title, Map<String, Integer> slots,
                            Map<String, String> icons, Map<String, String> models,
                            Map<String, List<String>> notes, Map<String, Integer> modelData) {
@@ -84,10 +77,6 @@ public final class RtpMenu {
 
     private RtpMenu() {}
 
-    /**
-     * Places the entries: a world with a configured slot gets it, the rest take the free
-     * middle-row slots left to right. Slots outside the window are dropped.
-     */
     public static Map<Integer, Entry> layout(List<Entry> entries, int rows) {
         Map<Integer, Entry> placed = new LinkedHashMap<>();
         int size = rows * 9;
@@ -109,7 +98,6 @@ public final class RtpMenu {
         return placed;
     }
 
-    /** Builds and opens the menu. {@code text} reads a lang key with placeholders; {@code travel} runs the /rtp. */
     public static void open(GuiClickRouter router, Player player, Settings settings, List<Entry> entries,
                             String langTitle, Function<String[], String> text, BiConsumer<Player, String> travel) {
         String title = settings.title() == null || settings.title().isBlank() ? langTitle : settings.title();
@@ -151,7 +139,6 @@ public final class RtpMenu {
         return stack;
     }
 
-    /** Vanilla icon + custom-model-data: a resource pack redraws it, without the pack it stays the icon. */
     static void customModelData(ItemMeta meta, int cmd) {
         if (meta == null || cmd <= 0) return;
         java.lang.reflect.Method set = com.ttsstudio.sdk.compat.Reflect.findMethod(ItemMeta.class, "setCustomModelData",
@@ -159,10 +146,6 @@ public final class RtpMenu {
         if (set != null) com.ttsstudio.sdk.compat.Reflect.invoke(set, meta, cmd);
     }
 
-    /**
-     * {@code item_model} (1.21.4+) from {@code menu.models}. A client without the pack draws a missing model
-     * for it: prefer {@code custom-model-data} on the vanilla icon for anything that must look right without the pack.
-     */
     static void itemModel(ItemMeta meta, String model) {
         if (meta == null || model == null || model.isBlank()) return;
         org.bukkit.NamespacedKey key = org.bukkit.NamespacedKey.fromString(model.trim().toLowerCase(java.util.Locale.ROOT));
@@ -172,7 +155,6 @@ public final class RtpMenu {
         com.ttsstudio.sdk.compat.Reflect.invoke(set, meta, key);
     }
 
-    /** Entry for a configured world, from its settings. */
     public static Entry entry(WorldConfig c, String name, Settings settings, long waitSeconds) {
         return new Entry(c.worldName(), name, settings.slots().getOrDefault(c.worldName(), -1),
             settings.icons().getOrDefault(c.worldName(), "COMPASS"), waitSeconds, c.cost(), c.minRadius(), c.maxRadius());

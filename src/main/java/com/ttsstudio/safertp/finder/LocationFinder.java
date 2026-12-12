@@ -29,7 +29,6 @@ public final class LocationFinder {
         return future;
     }
 
-    /** For the scheduler: on Folia the column is read on the region that owns it. */
     private static org.bukkit.plugin.Plugin owner() {
         return org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(LocationFinder.class);
     }
@@ -57,8 +56,6 @@ public final class LocationFinder {
                 new Location(world, x, 64, z), () -> {
                 Location candidate;
                 if (world.getEnvironment() == World.Environment.NETHER) {
-                    // The highest block of a Nether column is the bedrock roof:
-                    // every teleport landed on top of it.
                     int feet = standableBelowCeiling(
                         y -> world.getBlockAt(x, y, z).getType().isSolid(),
                         y -> world.getBlockAt(x, y, z).getType().isAir(),
@@ -80,7 +77,6 @@ public final class LocationFinder {
             });
     }
 
-    /** The chunks under the 5x5 ring around a spot, so reading its neighbours never loads one synchronously. */
     private static CompletableFuture<Void> loadAround(World world, int x, int z) {
         java.util.List<CompletableFuture<?>> loads = new java.util.ArrayList<>();
         for (int cx = (x - 2) >> 4; cx <= (x + 2) >> 4; cx++) {
@@ -91,7 +87,6 @@ public final class LocationFinder {
         return CompletableFuture.allOf(loads.toArray(new CompletableFuture[0]));
     }
 
-    /** A spot taken from the cache: load its chunks and run the whole safety check again. */
     public static CompletableFuture<Boolean> recheck(World world, Location spot, WorldConfig config,
                                                       @Nullable RegionGuard guard) {
         CompletableFuture<Boolean> out = new CompletableFuture<>();
@@ -110,12 +105,6 @@ public final class LocationFinder {
         return out;
     }
 
-    /**
-     * Where to stand in a column that has a ceiling: the highest spot with two
-     * blocks of air over solid ground, strictly under the roof.
-     *
-     * @return the Y of the feet, or {@code Integer.MIN_VALUE} if the column has none
-     */
     public static int standableBelowCeiling(java.util.function.IntPredicate solid,
                                             java.util.function.IntPredicate air,
                                             int minY, int roofY) {

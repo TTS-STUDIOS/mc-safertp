@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class WorldPermissionTest {
 
-    /** Spigot's Permission constructor asks the server who is subscribed to the node. */
     @BeforeAll
     static void fakeServer() {
         if (Bukkit.getServer() != null) return;
@@ -37,7 +36,6 @@ class WorldPermissionTest {
             }));
     }
 
-    /** Only getPermission/addPermission are used; anything else would be a surprise. */
     private static PluginManager fakeManager(Map<String, Permission> registry) {
         return (PluginManager) Proxy.newProxyInstance(PluginManager.class.getClassLoader(),
             new Class<?>[]{PluginManager.class}, (proxy, method, args) -> switch (method.getName()) {

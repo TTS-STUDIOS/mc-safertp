@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Installs the internal TTS artifacts that are not on any public Maven repo.
 set -euo pipefail
 LOCALREPO="${MVN_LOCAL_REPO:+-Dmaven.repo.local=$MVN_LOCAL_REPO}"
 cd "$(dirname "$0")"

@@ -2,24 +2,17 @@ package com.ttsstudio.safertp.safety;
 
 import org.bukkit.Material;
 
-/**
- * The ring of blocks around a landing spot: one step in any direction must not end in
- * lava, a hazard or a long drop (in the End: the void).
- */
 public final class StepRing {
 
-    /** Block type at an offset from the player's feet (dy = -1 is the floor). */
     @FunctionalInterface
     public interface Terrain {
         Material at(int dx, int dy, int dz);
     }
 
-    /** Neighbours may be this many blocks below the floor before the step counts as a drop. */
     public static final int MAX_DROP = 3;
 
     private StepRing() {}
 
-    /** @return null when the spot is fine, else the reason (stable key for the discard counters) */
     public static String check(Terrain t, boolean end) {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {

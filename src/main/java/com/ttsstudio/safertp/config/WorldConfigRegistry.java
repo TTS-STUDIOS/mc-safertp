@@ -92,7 +92,6 @@ public class WorldConfigRegistry {
         PluginLog.of(plugin).info("Loaded {} world configs.", configs.size());
     }
 
-    /** Pure parse of {@code portal-rtp.worlds}: no plugin needed, so it is unit-testable directly. */
     static Map<String, PortalRtpConfig> parsePortalRtp(ConfigurationSection worldsSection) {
         Map<String, PortalRtpConfig> result = new LinkedHashMap<>();
         if (worldsSection == null) return result;
@@ -105,7 +104,6 @@ public class WorldConfigRegistry {
         return result;
     }
 
-    /** Pure parse of {@code avoid-zones}: entries without x, z and a positive radius are skipped. */
     static List<WorldConfig.AvoidZone> parseAvoidZones(List<Map<?, ?>> raw) {
         List<WorldConfig.AvoidZone> zones = new ArrayList<>();
         for (Map<?, ?> m : raw) {
@@ -119,7 +117,6 @@ public class WorldConfigRegistry {
     private Set<Biome> parseBiomes(List<String> names) {
         Set<Biome> result = new HashSet<>();
         for (String name : names) {
-            // Through the registry, not Biome.valueOf: Biome stopped being an enum in 1.21.3.
             NamespacedKey key = NamespacedKey.fromString(name.trim().toLowerCase(Locale.ROOT));
             Biome biome = key == null ? null : Registry.BIOME.get(key);
             if (biome != null) {
@@ -135,7 +132,6 @@ public class WorldConfigRegistry {
         return Optional.ofNullable(configs.get(worldName));
     }
 
-    /** The portal-rtp redirect configured for a source world, if any (off by default). */
     public Optional<PortalRtpConfig> portalRtp(String sourceWorldName) {
         return Optional.ofNullable(portalRtpConfigs.get(sourceWorldName));
     }
@@ -146,7 +142,6 @@ public class WorldConfigRegistry {
 
     public int getDefaultCooldown() { return defaultCooldown; }
 
-    /** Cooldown in seconds after rolling in {@code world}: its own {@code cooldown} if set, else the default. */
     public int cooldownFor(String world) {
         return worldCooldowns.getOrDefault(world, defaultCooldown);
     }

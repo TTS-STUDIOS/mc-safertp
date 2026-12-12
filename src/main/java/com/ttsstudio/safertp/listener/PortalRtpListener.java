@@ -21,17 +21,6 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.util.Optional;
 
-/**
- * Redirects a vanilla Nether portal, for the source worlds listed in worlds.yml's
- * {@code portal-rtp.worlds} section, to a random safe spot in the configured target world
- * instead of the portal's own linked destination — which may sit outside the world border,
- * in lava, or anywhere else a fixed portal link can drift into. Off by default: a world only
- * gets this when it is listed.
- *
- * <p>The target world's own {@link WorldConfig} (radius, biome filters, max attempts) is reused
- * as-is, even when that world's {@code enabled} is false for the plain {@code /rtp} command —
- * portal-rtp has its own gate (being listed under {@code portal-rtp.worlds}).
- */
 public final class PortalRtpListener implements Listener {
 
     public static final String COOLDOWN_KEY = "portal-rtp";
@@ -77,7 +66,6 @@ public final class PortalRtpListener implements Listener {
             return;
         }
 
-        // Same rules as /rtp: play time, one search at a time, back and arrival protection.
         com.ttsstudio.safertp.command.RtpCommand rtp = plugin.getRtpCommand();
         if (cooldowns.isOnCooldown(player.getUniqueId(), BLOCKED_KEY)) return;
         if (rtp.playtimeBlocked(player, target)) {

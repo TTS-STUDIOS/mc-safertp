@@ -47,7 +47,6 @@ public class RtpCommand implements CommandExecutor {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private final SafeRtpPlugin plugin;
     private final PluginIdentity identity;
-    /** Players whose search is still running: one search per player at a time. */
     private final Set<UUID> searching = ConcurrentHashMap.newKeySet();
 
     public RtpCommand(SafeRtpPlugin plugin) {
@@ -58,7 +57,6 @@ public class RtpCommand implements CommandExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
                              @NotNull String label, @NotNull String[] args) {
-        // /rtp reload
         if (args.length >= 1 && args[0].equalsIgnoreCase("reload")) {
             if (!sender.hasPermission("safertp.admin")) {
                 ChatPrefix.send(sender, identity, msg("rtp-no-permission"));
@@ -69,7 +67,6 @@ public class RtpCommand implements CommandExecutor {
             return true;
         }
 
-        // /rtp info
         if (args.length >= 1 && args[0].equalsIgnoreCase("info")) {
             if (!sender.hasPermission("safertp.admin")) {
                 ChatPrefix.send(sender, identity, msg("rtp-no-permission"));
@@ -79,12 +76,10 @@ public class RtpCommand implements CommandExecutor {
             return true;
         }
 
-        // /rtp back
         if (args.length >= 1 && args[0].equalsIgnoreCase("back")) {
             return handleBack(sender);
         }
 
-        // /rtp other <player>
         if (args.length >= 2 && args[0].equalsIgnoreCase("other")) {
             if (!sender.hasPermission("safertp.admin")) {
                 ChatPrefix.send(sender, identity, msg("rtp-no-permission"));
@@ -100,7 +95,6 @@ public class RtpCommand implements CommandExecutor {
             return true;
         }
 
-        // /rtp [world]
         if (!(sender instanceof Player player)) {
             ChatPrefix.send(sender, identity, msg("players-only"));
             return true;
@@ -137,7 +131,6 @@ public class RtpCommand implements CommandExecutor {
         return true;
     }
 
-    /** Cached spots and why spots were thrown away since the last restart (admin). */
     private void sendInfo(CommandSender sender) {
         sender.sendMessage("SafeRTP: spots in cache / discarded since start");
         for (WorldConfig c : plugin.getWorldConfigRegistry().all()) {
@@ -149,7 +142,6 @@ public class RtpCommand implements CommandExecutor {
         stats.forEach((k, v) -> sender.sendMessage(" " + k.replace('|', ' ') + ": " + v));
     }
 
-    /** The destination menu; false when no world can be offered (the plain /rtp runs instead). */
     private boolean openMenu(Player player) {
         var settings = plugin.getConfigManager().menu();
         long wait = player.hasPermission("safertp.bypass.cooldown") ? 0
@@ -224,7 +216,6 @@ public class RtpCommand implements CommandExecutor {
         return true;
     }
 
-    /** Bare /rtp from a world without RTP (a spawn/lobby world) falls back to config default-world. */
     private World resolveDefaultWorld(World current) {
         var cfg = plugin.getWorldConfigRegistry().get(current.getName());
         if (cfg.isPresent() && cfg.get().enabled()) return current;
@@ -242,7 +233,6 @@ public class RtpCommand implements CommandExecutor {
         return wg != null && wg.isPvpDenied(player.getLocation()) ? 0 : reg.getWarmupSeconds();
     }
 
-    /** True (and tells the player) when they lack the play time for {@code world}; shared with the portal. */
     public boolean playtimeBlocked(Player player, World world) {
         double missing = PlaytimeGate.missingHours(player.getStatistic(org.bukkit.Statistic.PLAY_ONE_MINUTE),
             plugin.getConfigManager().minPlaytimeHours(world.getName()));
@@ -254,7 +244,6 @@ public class RtpCommand implements CommandExecutor {
         return false;
     }
 
-    /** One search per player at a time; false when they already have one running. */
     public boolean beginSearch(UUID id) { return searching.add(id); }
 
     public void endSearch(UUID id) { searching.remove(id); }
@@ -277,7 +266,6 @@ public class RtpCommand implements CommandExecutor {
             return;
         }
 
-        // Cooldown check
         if (!bypassCooldown && !player.hasPermission("safertp.bypass.cooldown")) {
             long remaining = plugin.getCooldownManager().getRemaining(player.getUniqueId());
             if (remaining > 0) {
@@ -287,7 +275,6 @@ public class RtpCommand implements CommandExecutor {
             }
         }
 
-        // Cost pre-check
         VaultHook vault = plugin.getVaultHook();
         if (config.cost() > 0 && vault != null && !player.hasPermission("safertp.bypass.cost")) {
             if (!vault.has(player, config.cost())) {
@@ -298,7 +285,6 @@ public class RtpCommand implements CommandExecutor {
             }
         }
 
-        // Warmup → search → teleport
         final World finalWorld = world;
         plugin.getWarmupManager().start(player,
             warmupFor(player), () -> {
@@ -310,20 +296,17 @@ public class RtpCommand implements CommandExecutor {
                     return;
                 }
                 Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
-                // The cache holds spots of the full radius, so a first trip always searches.
                 CompletableFuture<Location> locationFuture = useCache
                     ? fromCache(finalWorld, config)
                     : LocationFinder.findSafe(finalWorld, searchConfig, plugin.getRegionGuard());
                 locationFuture.whenComplete((loc, ex) -> searching.remove(player.getUniqueId()));
 
                 locationFuture.thenAccept(loc -> {
-                    // Capture pre-teleport location so /rtp back can undo this jump.
                     BackLocationStore store = plugin.getBackLocationStore();
                     if (store != null && plugin.getConfigManager().backEnabled()) {
                         store.capture(player.getUniqueId(), player.getLocation());
                     }
 
-                    // Charge right before the trip, and only go if the money was taken.
                     final boolean charge = config.cost() > 0 && vault != null
                         && !player.hasPermission("safertp.bypass.cost");
                     if (charge && !vault.withdraw(player, config.cost())) {
@@ -336,7 +319,6 @@ public class RtpCommand implements CommandExecutor {
 
                     PaperLib.teleportAsync(player, loc).thenAccept(success -> {
                         if (!success) {
-                            // Roll back the back-capture and the charge if the teleport actually failed.
                             if (store != null) {
                                 store.clear(player.getUniqueId());
                             }
@@ -350,7 +332,6 @@ public class RtpCommand implements CommandExecutor {
                                     String.format(java.util.Locale.ROOT, "%.2f", config.cost())));
                         }
 
-                        // Apply cooldown
                         if (!bypassCooldown) {
                             int secs = plugin.getCooldownManager().resolvePlayerCooldown(
                                 player, plugin.getWorldConfigRegistry().cooldownFor(world.getName()));
@@ -365,10 +346,8 @@ public class RtpCommand implements CommandExecutor {
                                 .replace("<max>", String.valueOf(searchConfig.maxRadius())));
                         }
 
-                        // Arrival effects (invulnerability, particles, sound)
                         applyArrivalEffects(player, loc);
 
-                        // Biome discovery notification
                         checkBiomeDiscovery(player, loc);
 
                         ChatPrefix.send(player, identity,
@@ -391,10 +370,6 @@ public class RtpCommand implements CommandExecutor {
             });
     }
 
-    /**
-     * The next cached spot, checked again as it comes out (it may be hours old: lava, a claim, a regenerated
-     * world); a spot that fails is thrown away and the next one tried, then a fresh search.
-     */
     private CompletableFuture<Location> fromCache(World world, WorldConfig config) {
         Optional<Location> next = plugin.getLocationCache().poll(world.getName());
         if (next.isEmpty()) {
@@ -410,7 +385,6 @@ public class RtpCommand implements CommandExecutor {
 
     private final java.util.Map<String, Long> lastNoSiteWarn = new ConcurrentHashMap<>();
 
-    /** A world that runs out of spots (the End, mostly void): tell the console, at most once per 5 minutes. */
     private void warnNoSite(NoSafeLocationException e) {
         long now = System.currentTimeMillis();
         Long last = lastNoSiteWarn.get(e.worldName());
@@ -420,7 +394,6 @@ public class RtpCommand implements CommandExecutor {
             + "(/rtp info shows why spots were discarded).", e.worldName(), e.attempts());
     }
 
-    /** Per-world flag on the player: has already done an RTP there (first-max-radius no longer applies). */
     private NamespacedKey travelledKey(World world) {
         return new NamespacedKey(plugin, "travelled_" + world.getName().toLowerCase(java.util.Locale.ROOT)
             .replaceAll("[^a-z0-9._-]", "_"));
@@ -434,7 +407,6 @@ public class RtpCommand implements CommandExecutor {
         player.getPersistentDataContainer().set(travelledKey(world), PersistentDataType.BYTE, (byte) 1);
     }
 
-    /** Protection, particles and sound for a player who just landed (command and portal). */
     public void applyArrivalEffects(Player player, Location loc) {
         int invuln = plugin.getConfigManager().arrivalInvulnerabilitySeconds();
         if (invuln > 0) {
@@ -499,10 +471,6 @@ public class RtpCommand implements CommandExecutor {
         });
     }
 
-    /**
-     * Biome name for the player: {@code biome-names.<key>} from the lang file if set, otherwise
-     * the client's own translation (each player sees it in their game language).
-     */
     private Component biomeComponent(NamespacedKey key, String fallback) {
         String custom = plugin.getMessagesConfig().optional("biome-names." + key.getKey());
         if (custom != null && !custom.isBlank()) return MM.deserialize(custom);
@@ -519,7 +487,6 @@ public class RtpCommand implements CommandExecutor {
         return plugin.getMessagesConfig().getString(key, "<red>Missing: " + key);
     }
 
-    /** Display name of a world: {@code world-names.<world>} from the lang file, else its id. */
     private String worldName(World world) {
         String custom = plugin.getMessagesConfig().optional("world-names." + world.getName());
         return custom != null && !custom.isBlank() ? custom : world.getName();

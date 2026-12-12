@@ -7,7 +7,6 @@ import org.bukkit.plugin.Plugin;
 import java.lang.reflect.Method;
 import java.util.Optional;
 
-/** ClaimsForge by reflection (no compile dependency): a spot is blocked within {@code margin} chunks of a claim. */
 public final class ClaimsHook implements RegionGuard {
 
     private final Object manager;

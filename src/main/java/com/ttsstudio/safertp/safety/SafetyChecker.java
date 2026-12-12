@@ -18,7 +18,6 @@ public final class SafetyChecker {
         "CACTUS", "SWEET_BERRY_BUSH", "WITHER_ROSE", "POWDER_SNOW"
     );
 
-    /** Blocks that hurt or spread onto a player standing next to them. */
     public static final Set<String> DANGEROUS_NEIGHBOUR = Set.of(
         "LAVA", "FIRE", "SOUL_FIRE", "CACTUS", "MAGMA_BLOCK"
     );

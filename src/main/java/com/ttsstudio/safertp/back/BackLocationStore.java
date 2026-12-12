@@ -8,15 +8,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
-/**
- * In-memory store of pre-teleport locations so players can {@code /rtp back}.
- *
- * <p>Entries expire after {@code ttlMillis}. Lookups past the TTL return empty and
- * lazily evict the stale entry. A {@link #purgeExpired()} hook is exposed so the
- * plugin can sweep the map periodically without waiting for a lookup.</p>
- *
- * <p>The clock is injectable for deterministic testing.</p>
- */
 public class BackLocationStore {
 
     private final Map<UUID, Entry> data = new ConcurrentHashMap<>();

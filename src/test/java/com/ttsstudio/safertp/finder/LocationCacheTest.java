@@ -33,11 +33,11 @@ class LocationCacheTest {
         LocationCache cache = new LocationCache(5, 2);
         Location loc = new Location(null, 10, 64, 20);
         cache.offer("world", loc);
-        loc.setX(999); // mutate original
+        loc.setX(999);
 
         Optional<Location> result = cache.poll("world");
         assertTrue(result.isPresent());
-        assertEquals(10.0, result.get().getX()); // cache holds clone
+        assertEquals(10.0, result.get().getX());
     }
 
     @Test

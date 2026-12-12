@@ -5,7 +5,6 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 
-/** Counters for {@code /rtp info}: why spots were thrown away. */
 public final class RtpStats {
 
     private static final Map<String, LongAdder> COUNTS = new ConcurrentHashMap<>();

@@ -29,9 +29,6 @@ public class WorldGuardHook implements RegionGuard {
                 WorldGuard.getInstance().getPlatform().getRegionContainer();
             return new WorldGuardHook(container);
         } catch (LinkageError e) {
-            // WorldGuard is present but its classes can't be linked (version
-            // mismatch / wrong class file version). Surface it instead of
-            // silently disabling region protection.
             LOGGER.severe("WorldGuard is installed but could not be linked"
                 + " (version mismatch?). Region protection is DISABLED: " + e);
             return null;

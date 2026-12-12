@@ -15,7 +15,6 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
 
-/** The arrival protection: all damage is cancelled until it runs out or the player attacks. */
 public final class ArrivalShieldListener implements Listener {
 
     private final SafeRtpPlugin plugin;
@@ -51,7 +50,6 @@ public final class ArrivalShieldListener implements Listener {
         plugin.getArrivalShield().end(event.getPlayer().getUniqueId());
     }
 
-    /** A world that is unloaded (Minas regenerated) leaves cached spots pointing at terrain that is gone. */
     @EventHandler
     public void onWorldUnload(WorldUnloadEvent event) {
         if (plugin.getLocationCache() != null) plugin.getLocationCache().clear(event.getWorld().getName());

@@ -22,7 +22,6 @@ public class LocationCache {
         this(maxPerWorld, refillThreshold, Long.MAX_VALUE, System::currentTimeMillis);
     }
 
-    /** Spots older than {@code ttlMillis} are dropped instead of used. */
     public LocationCache(int maxPerWorld, int refillThreshold, long ttlMillis,
                          java.util.function.LongSupplier clock) {
         this.maxPerWorld = maxPerWorld;

@@ -14,19 +14,10 @@ import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
-/**
- * Background refill of the location cache, called once per tick.
- *
- * Searches load (and may generate) chunks and take many ticks to finish, so the
- * slots already being searched count towards the cache size: cached + in-flight
- * never exceeds size-per-world. A world where a search finds no safe spot is
- * left alone for {@code failureBackoffMillis} instead of being retried every tick.
- */
 public final class CacheRefiller {
 
     public static final long DEFAULT_FAILURE_BACKOFF_MILLIS = 5L * 60L * 1000L;
 
-    /** Starts a search for the world, or returns null when the world isn't loaded. */
     @FunctionalInterface
     public interface Searcher {
         @Nullable CompletableFuture<Location> start(WorldConfig config);
@@ -60,7 +51,6 @@ public final class CacheRefiller {
         this.failureBackoffMillis = failureBackoffMillis;
     }
 
-    /** Starts at most one search per call, on the next world that needs one. */
     public void tick() {
         var list = new ArrayList<>(worlds.get());
         if (list.isEmpty()) return;

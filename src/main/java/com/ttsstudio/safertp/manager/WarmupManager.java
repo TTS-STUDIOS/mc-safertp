@@ -22,7 +22,6 @@ public class WarmupManager {
     public void start(Player player, int seconds, Runnable onComplete) {
         cancel(player.getUniqueId());
 
-        // Counts down where the player is (their region on Folia).
         final int[] remaining = {seconds};
         com.ttsstudio.sdk.scheduler.Task task = com.ttsstudio.sdk.scheduler.Scheduler.entityTimer(plugin, player, t -> {
             if (!player.isOnline()) {

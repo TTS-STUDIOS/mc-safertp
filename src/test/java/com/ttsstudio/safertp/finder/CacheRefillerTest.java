@@ -18,7 +18,6 @@ class CacheRefillerTest {
         return new WorldConfig(name, true, 100, 1000, 0, 0, Set.of(), Set.of(), 50, 0, 0);
     }
 
-    /** Searches that stay open until the test completes them. */
     private static final class PendingSearches {
         final List<CompletableFuture<Location>> started = new ArrayList<>();
 
@@ -36,7 +35,6 @@ class CacheRefillerTest {
         CacheRefiller refiller = new CacheRefiller(() -> cache, () -> List.of(world("world")),
             () -> 6, searches::start);
 
-        // 10 seconds of ticks while every chunk load is still pending
         for (int i = 0; i < 200; i++) refiller.tick();
 
         assertEquals(6, searches.started.size());
@@ -54,7 +52,6 @@ class CacheRefillerTest {
 
         searches.started.get(0).complete(new Location(null, 1, 64, 1));
         for (int i = 0; i < 20; i++) refiller.tick();
-        // one location cached + one still searching = full
         assertEquals(2, searches.started.size());
         assertEquals(1, cache.size("world"));
 

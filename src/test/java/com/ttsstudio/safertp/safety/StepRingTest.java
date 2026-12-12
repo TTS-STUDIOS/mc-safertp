@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StepRingTest {
 
-    /** Flat stone floor at dy=-1, air above, with overrides. */
     private static StepRing.Terrain flat() {
         return (dx, dy, dz) -> dy < 0 ? Material.STONE : Material.AIR;
     }
@@ -37,7 +36,6 @@ class StepRingTest {
     void cliffEdgeIsRefusedButASmallStepDownIsFine() {
         StepRing.Terrain hole = (dx, dy, dz) -> dx == 1 && dz == 0 && dy < 0 ? Material.AIR : flat().at(dx, dy, dz);
         assertEquals("drop", StepRing.check(hole, false));
-        // floor two blocks lower: a step down, not a drop
         StepRing.Terrain step = (dx, dy, dz) -> dx == 1 && dz == 0 && dy == -1 ? Material.AIR
             : dx == 1 && dz == 0 && dy < -3 ? Material.STONE : dx == 1 && dz == 0 ? Material.AIR : flat().at(dx, dy, dz);
         assertNull(StepRing.check(step, false));

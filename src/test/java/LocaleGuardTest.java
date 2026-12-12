@@ -11,17 +11,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * El candado del punto decimal.
- *
- * <p>Un {@code String.format} sin Locale usa el idioma DE LA MAQUINA: el mismo jar
- * escribe "$12.50" en un servidor ingles y "$12,50" en uno espanol o frances, y el
- * separador de millares cambia igual. Los plugins hablan ingles entero, asi que el
- * numero tiene que salir siempre igual. Se destapo el 21/9/2026 leyendo la barra de
- * accion que recibe el cliente: HudForge pintaba "tps 20,0".
- *
- * <p>Se arregla poniendo {@code java.util.Locale.ROOT} como primer argumento.
- */
 class LocaleGuardTest {
 
     private static final Path SOURCES = Path.of("src", "main", "java");

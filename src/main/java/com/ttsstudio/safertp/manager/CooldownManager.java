@@ -7,15 +7,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class CooldownManager {
 
-    /** Default key used by the legacy single-cooldown API (the main /rtp cooldown). */
     private static final String DEFAULT_KEY = "rtp";
 
-    /** Composite key = uuid:cooldownKey, so a player can be on cooldown for /rtp AND /rtp back independently. */
     private final ConcurrentHashMap<String, Long> cooldowns = new ConcurrentHashMap<>();
-
-    // ----------------------------------------------------------------------
-    // Legacy API (single cooldown bucket per player) — preserved unchanged.
-    // ----------------------------------------------------------------------
 
     public void setCooldown(UUID uuid, long seconds) {
         setCooldown(uuid, DEFAULT_KEY, seconds);
@@ -32,10 +26,6 @@ public class CooldownManager {
     public void clearCooldown(UUID uuid) {
         clearCooldown(uuid, DEFAULT_KEY);
     }
-
-    // ----------------------------------------------------------------------
-    // Multi-key API (added in 1.1.0 for /rtp back).
-    // ----------------------------------------------------------------------
 
     public void setCooldown(UUID uuid, String key, long seconds) {
         cooldowns.put(composite(uuid, key), System.currentTimeMillis() + seconds * 1000L);
@@ -63,10 +53,6 @@ public class CooldownManager {
     private static String composite(UUID uuid, String key) {
         return uuid + ":" + key;
     }
-
-    // ----------------------------------------------------------------------
-    // Permission-resolved cooldown for the main /rtp action.
-    // ----------------------------------------------------------------------
 
     public int resolvePlayerCooldown(Player player, int defaultCooldown) {
         if (player.hasPermission("safertp.bypass.cooldown")) return 0;

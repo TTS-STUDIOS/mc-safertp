@@ -6,6 +6,12 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+## [1.10.1] — 2026-12-13
+
+### Changed
+
+- Code cleanup with no functional changes: comments were removed from the source code. The plugin behaves exactly as 1.10.0 (compiled code is identical) and the config files keep their comments.
+
 ## [1.10.0] — 2026-12-04
 
 ### Fixed

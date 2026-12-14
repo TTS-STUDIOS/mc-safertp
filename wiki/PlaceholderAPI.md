@@ -1,129 +1,56 @@
 > 🌐 **English** · [Español](es/PlaceholderAPI.md)
 
-# 📊 PlaceholderAPI Integration
+# 📊 PlaceholderAPI
 
-SafeRTP exposes its cooldown state to PlaceholderAPI so you can drop it into scoreboards, TAB plugins, chat formatters, HUDs, GUI menus — anywhere PAPI is supported.
+SafeRTP gives PlaceholderAPI two placeholders about the `/rtp` cooldown, for scoreboards, tab lists, holograms or menus.
 
 ---
 
 ## ⚙️ Setup
 
-### 1. Install PlaceholderAPI
+1. Put PlaceholderAPI in `plugins/` and restart.
+2. SafeRTP registers the `safertp` expansion on its own when PlaceholderAPI is enabled. It is inside the SafeRTP jar: there is nothing to download with `/papi ecloud`.
+3. Check it with `/papi parse me %safertp_cooldown%`.
 
-```bash
-# Drop PlaceholderAPI.jar into plugins/
-# Restart the server. SafeRTP auto-registers its expansion:
-[SafeRTP] PlaceholderAPI expansion registered.
-```
-
-> 💡 **Tip:** The SafeRTP expansion ships **inside** the plugin jar — you do **not** need `/papi ecloud download SafeRTP`. It registers automatically on `onEnable` if PAPI is present.
-
-> ⚠️ **Warning:** If PlaceholderAPI is not installed, all `%safertp_...%` placeholders display literally as `%safertp_...%`.
-
-### 2. Verify
-
-```bash
-/papi test <yourname> %safertp_cooldown%
-# Returns the number of seconds remaining, or 0 if ready
-```
+Without PlaceholderAPI the placeholders are not replaced and show as written.
 
 ---
 
-## 📋 Placeholder Reference
+## 📋 Placeholders
 
-| Placeholder | Returns | Example Output | Notes |
-|-------------|---------|----------------|-------|
-| `%safertp_cooldown%` | Seconds of cooldown remaining for the player | `42` | Returns `0` when ready |
-| `%safertp_can_use%` | `true` if the player has no active cooldown, otherwise `false` | `true` | Useful for conditional displays |
+| Placeholder | Returns |
+|-------------|---------|
+| `%safertp_cooldown%` | Seconds left before the player can use `/rtp` again. `0` when ready. |
+| `%safertp_can_use%` | `true` when the player has no `/rtp` cooldown, `false` otherwise. |
 
-### Detailed Descriptions
+Good to know:
 
-#### `%safertp_cooldown%`
-Returns the integer number of seconds the player must wait before `/rtp` is usable again.
-
-- Returns `0` when the cooldown has expired or was never set
-- Updates live — refresh your scoreboard every second for a clean countdown
-- Does **not** consider `safertp.bypass.cooldown` — staff with bypass will still see `0`
-
-#### `%safertp_can_use%`
-Returns the literal string `true` or `false`.
-
-- `true` — no active cooldown (player can run `/rtp` right now, assuming permission)
-- `false` — cooldown active
-- Pair with a conditional placeholder plugin to swap a button colour or hide a GUI slot
+- They only work for players who are online. For an offline player both return an empty string.
+- They read the `/rtp` cooldown only. The `/rtp back` cooldown is separate and has no placeholder.
+- `%safertp_can_use%` does not check permissions, world access, cost or play time: `true` only means "no cooldown running".
+- Players with `safertp.bypass.cooldown` never get a cooldown, so they always see `0` and `true`.
+- Cooldowns are kept in memory: after a restart everyone shows `0` and `true`.
 
 ---
 
-## 💡 Usage Examples
-
-### Scoreboard Line (FeatherBoard / CMI / AnimatedScoreboard)
+## 💡 Example: DeluxeMenus button
 
 ```yaml
-lines:
-  - "&7RTP: &f%safertp_cooldown%s"
-  - "&7Ready? &a%safertp_can_use%"
+rtp:
+  material: ENDER_PEARL
+  slot: 13
+  display_name: "&bRandom teleport"
+  lore:
+    - "&7Ready in: &e%safertp_cooldown%s"
+  view_requirement:
+    requirements:
+      ready:
+        type: string equals
+        input: "%safertp_can_use%"
+        output: "true"
+  left_click_commands:
+    - "[player] rtp"
 ```
-
-### TAB by NEZNAMY
-
-```yaml
-tablist-name: "%player_name% &8| &7RTP &e%safertp_cooldown%s"
-```
-
-### DeluxeMenus — Greyed-Out Button
-
-```yaml
-slot: 13
-material: ENDER_PEARL
-display_name: "&bRandom Teleport"
-lore:
-  - ""
-  - "&7Cooldown: &e%safertp_cooldown%s"
-view_requirement:
-  requirements:
-    can_use:
-      type: string equals ignorecase
-      input: "%safertp_can_use%"
-      output: "true"
-click_commands:
-  - "[player] rtp"
-```
-
-### Conditional Chat (DeluxeChat)
-
-```yaml
-# Show a green dot if RTP is ready, red if on cooldown
-prefix: "{condition: %safertp_can_use%=true}&a● &r|&c● &r}"
-```
-
----
-
-## 🔗 Compatible Plugins
-
-| Plugin | Works With SafeRTP Placeholders |
-|--------|---------------------------------|
-| TAB by NEZNAMY | ✅ |
-| FeatherBoard | ✅ |
-| CMI | ✅ |
-| AnimatedScoreboard | ✅ |
-| DeluxeMenus | ✅ |
-| DeluxeChat | ✅ |
-| HolographicDisplays | ✅ (via PAPI bridge) |
-| EssentialsX (chat format) | ✅ |
-
----
-
-## 🛠️ Combining With Other PAPI Placeholders
-
-The cooldown is most useful when blended with player and server placeholders:
-
-```yaml
-# A full status line for a survival HUD:
-- "&7%player_name% &8| &7Balance: &a$%vault_eco_balance%"
-- "&7RTP &7▸ &f%safertp_cooldown%s"
-```
-
-> 💡 **Tip:** Want to count *how many* players are currently on cooldown across the server? Combine `%safertp_can_use%` with `Player_list` extensions in your scoreboard plugin.
 
 ---
 

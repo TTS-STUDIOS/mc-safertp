@@ -6,6 +6,8 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+## [1.10.3] — 2026-12-25
+
 ### Fixed
 
 - With no wait (`warmup-seconds: 0`, or a `warmup-skip` world), walking or taking a hit while typing `/rtp` no longer cancels the trip.

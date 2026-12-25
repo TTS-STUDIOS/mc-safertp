@@ -122,7 +122,7 @@ warmup-seconds: 5
 | `cooldown-default` | `300` (5 min) | Fallback cooldown applied after a successful RTP. Overridable per-rank via `safertp.cooldown.<seconds>` permissions |
 | `warmup-seconds` | `5` | Title countdown before the actual teleport. Cancels on movement or damage |
 
-> 💡 **Tip:** Setting `warmup-seconds: 0` skips the countdown — the search starts immediately. Useful for staff worlds, dangerous on PvP servers.
+> 💡 **Tip:** Setting `warmup-seconds: 0` skips the countdown — the search starts immediately. With no countdown, moving or taking damage does not cancel the trip. Useful for staff worlds, dangerous on PvP servers.
 
 ---
 

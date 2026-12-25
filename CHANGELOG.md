@@ -6,6 +6,22 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+## [1.10.3] — 2026-12-25
+
+### Fixed
+
+- With no wait (`warmup-seconds: 0`, or a `warmup-skip` world), walking or taking a hit while typing `/rtp` no longer cancels the trip.
+
+## [1.10.2] — 2026-12-24
+
+### Changed
+
+- The first trip of a player (`first-max-radius`) says one thing: the `rtp-first-trip` line. The biome title, the biome line and the coordinates are left for the next trips; the biome still counts as discovered. With `rtp-first-trip` empty, the first trip looks like any other.
+
+### Fixed
+
+- `rtp-first-trip`, `rtp-success`, `discovery-title`, `discovery-subtitle` and `discovery-chat` can be left empty: nothing is sent, instead of a blank line or a lone prefix.
+
 ## [1.10.1] — 2026-12-13
 
 ### Changed

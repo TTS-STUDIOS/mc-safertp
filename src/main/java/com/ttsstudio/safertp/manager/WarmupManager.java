@@ -22,6 +22,13 @@ public class WarmupManager {
     public void start(Player player, int seconds, Runnable onComplete) {
         cancel(player.getUniqueId());
 
+        if (seconds <= 0) {
+            com.ttsstudio.sdk.scheduler.Scheduler.entity(plugin, player, () -> {
+                if (player.isOnline()) onComplete.run();
+            });
+            return;
+        }
+
         final int[] remaining = {seconds};
         com.ttsstudio.sdk.scheduler.Task task = com.ttsstudio.sdk.scheduler.Scheduler.entityTimer(plugin, player, t -> {
             if (!player.isOnline()) {

@@ -122,7 +122,7 @@ warmup-seconds: 5
 | `cooldown-default` | `300` (5 min) | Enfriamiento de respaldo aplicado tras un RTP exitoso. Anulable por rango mediante permisos `safertp.cooldown.<seconds>` |
 | `warmup-seconds` | `5` | Cuenta atrás de Título antes del teletransporte real. Se cancela al moverse o recibir daño |
 
-> 💡 **Consejo:** Establecer `warmup-seconds: 0` omite la cuenta atrás — la búsqueda comienza de inmediato. Útil para mundos de staff, peligroso en servidores PvP.
+> 💡 **Consejo:** Establecer `warmup-seconds: 0` omite la cuenta atrás — la búsqueda comienza de inmediato. Sin cuenta atrás, moverse o recibir daño no cancela el viaje. Útil para mundos de staff, peligroso en servidores PvP.
 
 ---
 

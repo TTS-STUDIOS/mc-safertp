@@ -342,15 +342,17 @@ public class RtpCommand implements CommandExecutor {
 
                         if (firstTrip) {
                             markTravelled(player, finalWorld);
-                            ChatPrefix.send(player, identity, msg("rtp-first-trip")
+                            say(player, msg("rtp-first-trip")
                                 .replace("<max>", String.valueOf(searchConfig.maxRadius())));
                         }
 
                         applyArrivalEffects(player, loc);
 
-                        checkBiomeDiscovery(player, loc);
+                        boolean oneLine = firstTrip && !msg("rtp-first-trip").isBlank();
+                        checkBiomeDiscovery(player, loc, oneLine);
+                        if (oneLine) return;
 
-                        ChatPrefix.send(player, identity,
+                        say(player,
                             msg("rtp-success")
                                 .replace("<world>", worldName(finalWorld))
                                 .replace("<x>", String.valueOf(loc.getBlockX()))
@@ -437,7 +439,7 @@ public class RtpCommand implements CommandExecutor {
         }
     }
 
-    private void checkBiomeDiscovery(Player player, Location loc) {
+    private void checkBiomeDiscovery(Player player, Location loc, boolean quiet) {
         if (!plugin.getConfigManager().discoveryEnabled()) return;
         BiomeDiscoveryTracker tracker = plugin.getDiscoveryTracker();
         if (tracker == null) return;
@@ -447,13 +449,20 @@ public class RtpCommand implements CommandExecutor {
 
         if (!tracker.discover(player.getUniqueId(), biomeName)) return;
 
+        if (quiet) {
+            saveDiscoveries();
+            return;
+        }
+
         TagResolver biome = Placeholder.component("biome", biomeComponent(key, biomeName));
         String titleStr    = plugin.getMessagesConfig().getString("discovery-title", "<gold>New Discovery!");
         String subtitleStr = plugin.getMessagesConfig().getString("discovery-subtitle", "<yellow><biome>");
         String chatStr     = plugin.getMessagesConfig().getString("discovery-chat", "New biome: <biome>");
 
-        Texts.title(player, MM.deserialize(titleStr), MM.deserialize(subtitleStr, biome), 10, 60, 10);
-        Texts.send(player, MM.deserialize(chatStr, biome));
+        if (!titleStr.isBlank() || !subtitleStr.isBlank()) {
+            Texts.title(player, MM.deserialize(titleStr), MM.deserialize(subtitleStr, biome), 10, 60, 10);
+        }
+        if (!chatStr.isBlank()) Texts.send(player, MM.deserialize(chatStr, biome));
 
         if (plugin.getConfigManager().discoverySoundEnabled()) {
             if (!Sounds.play(player, plugin.getConfigManager().discoverySoundType(),
@@ -464,6 +473,15 @@ public class RtpCommand implements CommandExecutor {
             }
         }
 
+        saveDiscoveries();
+    }
+
+    private void say(Player player, String text) {
+        if (!text.isBlank()) ChatPrefix.send(player, identity, text);
+    }
+
+    private void saveDiscoveries() {
+        BiomeDiscoveryTracker tracker = plugin.getDiscoveryTracker();
         CompletableFuture.runAsync(() -> {
             try { tracker.save(); } catch (RuntimeException e) {
                 PluginLog.of(plugin).error("Failed to save discoveries", e);

@@ -56,6 +56,10 @@ menu:
 A title that draws its own background (a resource-pack glyph, `<lang_or>`, `<font>`) leaves the glass
 frame out (tts-sdk 0.13.5).
 
+## ⚔️ Combat (`combat:`)
+
+`combat.ask-plugins: true` refuses `/rtp` and `/rtp back` while CombatLogger, CombatLogX, PvPManager or DeluxeCombat says the player is fighting. `safertp.bypass.combat` and `/rtp other` skip it. Set it to `false` to never ask.
+
 ## 🌍 worlds.yml
 
 The heart of SafeRTP. Defines which worlds are RTP-enabled and how the random location is chosen.

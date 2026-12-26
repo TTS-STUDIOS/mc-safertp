@@ -1,5 +1,6 @@
 package com.ttsstudio.safertp.safety;
 
+import com.ttsstudio.sdk.travel.SafeSpot;
 import org.bukkit.Material;
 
 public final class StepRing {
@@ -27,7 +28,7 @@ public final class StepRing {
                 for (int dz = -2; dz <= 2; dz++) {
                     if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
                     Material m = t.at(dx, -1, dz);
-                    if (!m.isSolid() || SafetyChecker.DANGEROUS_FLOOR.contains(m.name())) return "end-edge";
+                    if (!m.isSolid() || SafeSpot.HURTS.contains(m.name())) return "end-edge";
                 }
             }
         }
@@ -38,13 +39,13 @@ public final class StepRing {
         Material floor = t.at(dx, -1, dz);
         if (isLava(floor)) return "lava-step";
         if (floor.isSolid()) {
-            return SafetyChecker.DANGEROUS_FLOOR.contains(floor.name()) ? "hazard-step" : null;
+            return SafeSpot.HURTS.contains(floor.name()) ? "hazard-step" : null;
         }
         for (int d = 2; d <= MAX_DROP + 1; d++) {
             Material m = t.at(dx, -d, dz);
             if (isLava(m)) return "lava-step";
             if (m == Material.WATER) return null;
-            if (m.isSolid()) return SafetyChecker.DANGEROUS_FLOOR.contains(m.name()) ? "hazard-step" : null;
+            if (m.isSolid()) return SafeSpot.HURTS.contains(m.name()) ? "hazard-step" : null;
         }
         return "drop";
     }

@@ -22,7 +22,7 @@ Inicia una solicitud de teletransporte aleatorio en tu mundo **actual**. El fluj
 
 1. Se validan el mundo, el enfriamiento y el coste.
 2. Comienza una cuenta atrás de preparación (5 segundos por defecto) — un Título muestra los segundos restantes.
-3. Moverse o recibir daño durante la preparación **cancela** el teletransporte.
+3. Moverse durante la preparación **cancela** el teletransporte. Un golpe lo cancela durante la preparación y mientras se busca el sitio.
 4. SafeRTP elige un punto aleatorio en el anillo configurado, carga el chunk de forma asíncrona, ejecuta las [comprobaciones de seguridad](Configuration#-comprobaciones-de-seguridad-explicadas) y lo reintenta hasta `max-attempts` veces.
 5. Si tiene éxito, se te teletransporta, se te cobra (si `cost > 0`) y se te pone en enfriamiento.
 
@@ -84,6 +84,7 @@ Relee los tres archivos de configuración sin reiniciar. Los nuevos valores de r
 |---------|-------------|-------------|
 | `safertp.bypass.cooldown` | Nunca se pone en enfriamiento tras un RTP exitoso | `op` |
 | `safertp.bypass.cost` | El coste de Vault nunca se cobra | `op` |
+| `safertp.bypass.combat` | Usar `/rtp` mientras peleas (`combat.ask-plugins`) | `op` |
 
 ### Niveles de Enfriamiento por Jugador
 

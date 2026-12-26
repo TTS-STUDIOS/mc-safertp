@@ -1,6 +1,5 @@
 package com.ttsstudio.safertp;
 
-import com.ttsstudio.safertp.back.BackLocationStore;
 import com.ttsstudio.safertp.discovery.BiomeDiscoveryTracker;
 import com.ttsstudio.safertp.cfg.ConfigManager;
 import com.ttsstudio.safertp.cfg.MessageManager;
@@ -13,18 +12,20 @@ import com.ttsstudio.safertp.integration.PapiHook;
 import com.ttsstudio.safertp.integration.VaultHook;
 import com.ttsstudio.safertp.integration.WorldGuardHook;
 import com.ttsstudio.safertp.listener.PortalRtpListener;
-import com.ttsstudio.safertp.listener.WarmupListener;
 import com.ttsstudio.safertp.manager.CooldownManager;
-import com.ttsstudio.safertp.manager.WarmupManager;
 import com.ttsstudio.sdk.PluginIdentity;
 import com.ttsstudio.sdk.compat.PluginLog;
 import com.ttsstudio.sdk.console.ConsoleBanner;
 import com.ttsstudio.sdk.text.Texts;
+import com.ttsstudio.sdk.travel.Trips;
+import com.ttsstudio.sdk.travel.Until;
+import com.ttsstudio.sdk.travel.WayBack;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.time.Duration;
+import java.util.UUID;
 
 public final class SafeRtpPlugin extends JavaPlugin {
 
@@ -35,13 +36,13 @@ public final class SafeRtpPlugin extends JavaPlugin {
     private MessageManager messageManager;
     private WorldConfigRegistry worldConfigRegistry;
     private CooldownManager cooldownManager;
-    private WarmupManager warmupManager;
-    private BackLocationStore backLocationStore;
+    private Trips trips;
+    private WayBack wayBack;
     private VaultHook vaultHook;
     private WorldGuardHook worldGuardHook;
     private LocationCache locationCache;
     private BiomeDiscoveryTracker discoveryTracker;
-    private final com.ttsstudio.safertp.safety.ArrivalShield arrivalShield = new com.ttsstudio.safertp.safety.ArrivalShield();
+    private final Until<UUID> arrivalShield = new Until<>();
     private com.ttsstudio.safertp.integration.RegionGuard regionGuard;
     private RtpCommand rtpCommand;
 
@@ -58,15 +59,15 @@ public final class SafeRtpPlugin extends JavaPlugin {
         worldConfigRegistry.load();
 
         cooldownManager = new CooldownManager();
-        warmupManager = new WarmupManager(this);
+        trips = Trips.install(this);
 
         long ttlSeconds = configManager.backTtlSeconds();
-        backLocationStore = new BackLocationStore(ttlSeconds * 1000L);
+        wayBack = new WayBack(ttlSeconds * 1000L);
 
         discoveryTracker = new BiomeDiscoveryTracker(getDataFolder());
         discoveryTracker.load();
         com.ttsstudio.sdk.scheduler.Scheduler.asyncTimer(this,
-            t -> backLocationStore.purgeExpired(),
+            t -> wayBack.purge(),
             BACK_PURGE_INTERVAL_TICKS, BACK_PURGE_INTERVAL_TICKS);
 
         locationCache = newCache();
@@ -100,7 +101,6 @@ public final class SafeRtpPlugin extends JavaPlugin {
         }
         buildRegionGuard();
 
-        getServer().getPluginManager().registerEvents(new WarmupListener(this), this);
         getServer().getPluginManager().registerEvents(new PortalRtpListener(this), this);
         getServer().getPluginManager().registerEvents(new com.ttsstudio.safertp.listener.ArrivalShieldListener(this), this);
         getServer().getPluginManager().registerEvents(guiRouter, this);
@@ -133,7 +133,7 @@ public final class SafeRtpPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (warmupManager != null) warmupManager.cancelAll();
+        if (trips != null) trips.closeAll();
         if (discoveryTracker != null) {
             try { discoveryTracker.save(); } catch (RuntimeException e) {
                 PluginLog.of(this).error("Failed to save discoveries", e);
@@ -176,11 +176,11 @@ public final class SafeRtpPlugin extends JavaPlugin {
     public MessageManager getMessagesConfig()          { return messageManager; }
     public WorldConfigRegistry getWorldConfigRegistry(){ return worldConfigRegistry; }
     public CooldownManager getCooldownManager()        { return cooldownManager; }
-    public WarmupManager getWarmupManager()            { return warmupManager; }
-    public BackLocationStore getBackLocationStore()    { return backLocationStore; }
+    public Trips getTrips()                            { return trips; }
+    public WayBack getWayBack()                        { return wayBack; }
     public VaultHook getVaultHook()                    { return vaultHook; }
     public WorldGuardHook getWorldGuardHook()          { return worldGuardHook; }
-    public com.ttsstudio.safertp.safety.ArrivalShield getArrivalShield() { return arrivalShield; }
+    public Until<UUID> getArrivalShield() { return arrivalShield; }
     public com.ttsstudio.safertp.integration.RegionGuard getRegionGuard() { return regionGuard; }
     public RtpCommand getRtpCommand()                  { return rtpCommand; }
     public LocationCache getLocationCache()            { return locationCache; }

@@ -43,6 +43,8 @@ public final class ConfigManager {
     public float   arrivalSoundVolume()           { return (float) cfg.getDouble("arrival.sound.volume", 1.0); }
     public float   arrivalSoundPitch()            { return (float) cfg.getDouble("arrival.sound.pitch", 1.2); }
 
+    public boolean combatBlocks()       { return cfg.getBoolean("combat.ask-plugins", true); }
+
     public boolean cacheEnabled()         { return cfg.getBoolean("cache.enabled", true); }
     public int     cacheSizePerWorld()    { return cfg.getInt("cache.size-per-world", 6); }
     public int     cacheRefillThreshold() { return cfg.getInt("cache.refill-threshold", 2); }

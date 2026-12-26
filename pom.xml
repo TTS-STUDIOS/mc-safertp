@@ -70,7 +70,7 @@
         <dependency>
             <groupId>com.ttsstudio</groupId>
             <artifactId>tts-sdk</artifactId>
-            <version>0.13.5</version>
+            <version>0.30.0</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
@@ -134,6 +134,12 @@
                   <exclude>com.google.auto.service:auto-service-annotations</exclude>
                 </excludes>
               </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>com.ttsstudio:tts-sdk</artifact>
+                  <excludes><exclude>com/ttsstudio/sdk/fx/**</exclude></excludes>
+                </filter>
+              </filters>
                         </configuration>
                     </execution>
                 </executions>

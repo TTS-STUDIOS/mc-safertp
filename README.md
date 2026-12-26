@@ -150,6 +150,7 @@ Aliases: `/randomtp`, `/wild`.
 | `safertp.world.<world>` | Allow RTP in a specific world (set it to false to close a world) | `true` |
 | `safertp.bypass.cooldown` | Skip the main `/rtp` cooldown | `op` |
 | `safertp.bypass.cost` | Skip the Vault money cost | `op` |
+| `safertp.bypass.combat` | Use `/rtp` while fighting | `op` |
 | `safertp.cooldown.<n>` | Tiered cooldown — sets your `/rtp` cooldown to *n* seconds, lower wins | – |
 | `safertp.admin` | `/rtp other`, `/rtp reload` | `op` |
 

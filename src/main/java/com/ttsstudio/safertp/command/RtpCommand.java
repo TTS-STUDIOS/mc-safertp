@@ -1,7 +1,6 @@
 package com.ttsstudio.safertp.command;
 
 import com.ttsstudio.safertp.SafeRtpPlugin;
-import com.ttsstudio.safertp.back.BackLocationStore;
 import com.ttsstudio.safertp.config.WorldConfig;
 import com.ttsstudio.safertp.config.WorldConfigRegistry;
 import com.ttsstudio.safertp.discovery.BiomeDiscoveryTracker;
@@ -11,10 +10,13 @@ import com.ttsstudio.safertp.integration.VaultHook;
 import com.ttsstudio.safertp.integration.WorldGuardHook;
 import com.ttsstudio.sdk.PluginIdentity;
 import com.ttsstudio.sdk.chat.ChatPrefix;
+import com.ttsstudio.sdk.compat.InCombat;
 import com.ttsstudio.sdk.compat.Particles;
 import com.ttsstudio.sdk.compat.PluginLog;
 import com.ttsstudio.sdk.compat.Sounds;
 import com.ttsstudio.sdk.text.Texts;
+import com.ttsstudio.sdk.travel.Trip;
+import com.ttsstudio.sdk.travel.WayBack;
 import io.papermc.lib.PaperLib;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -33,8 +35,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
 import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -47,7 +47,6 @@ public class RtpCommand implements CommandExecutor {
     private static final MiniMessage MM = MiniMessage.miniMessage();
     private final SafeRtpPlugin plugin;
     private final PluginIdentity identity;
-    private final Set<UUID> searching = ConcurrentHashMap.newKeySet();
 
     public RtpCommand(SafeRtpPlugin plugin) {
         this.plugin = plugin;
@@ -182,12 +181,7 @@ public class RtpCommand implements CommandExecutor {
             return true;
         }
 
-        BackLocationStore store = plugin.getBackLocationStore();
-        if (store == null) {
-            ChatPrefix.send(player, identity, msg("back-no-location"));
-            return true;
-        }
-
+        WayBack store = plugin.getWayBack();
         long cooldownSeconds = plugin.getConfigManager().backCooldownSeconds();
         if (!player.hasPermission("safertp.back.nocooldown")
                 && plugin.getCooldownManager().isOnCooldown(player.getUniqueId(), BACK_KEY)) {
@@ -198,13 +192,17 @@ public class RtpCommand implements CommandExecutor {
             return true;
         }
 
-        Optional<Location> prev = store.get(player.getUniqueId());
-        if (prev.isEmpty()) {
+        Location previous = store.get(player.getUniqueId());
+        if (previous == null) {
             ChatPrefix.send(player, identity, msg("back-no-location"));
             return true;
         }
+        if (fighting(player)) {
+            ChatPrefix.send(player, identity, msg("combat-blocked"));
+            return true;
+        }
 
-        PaperLib.teleportAsync(player, prev.get()).thenAccept(success -> {
+        PaperLib.teleportAsync(player, previous).thenAccept(success -> {
             if (!success) return;
             store.clear(player.getUniqueId());
             if (!player.hasPermission("safertp.back.nocooldown") && cooldownSeconds > 0) {
@@ -244,11 +242,10 @@ public class RtpCommand implements CommandExecutor {
         return false;
     }
 
-    public boolean beginSearch(UUID id) { return searching.add(id); }
-
-    public void endSearch(UUID id) { searching.remove(id); }
-
-    public boolean isSearching(UUID id) { return searching.contains(id); }
+    private boolean fighting(Player player) {
+        return plugin.getConfigManager().combatBlocks() && !player.hasPermission("safertp.bypass.combat")
+            && InCombat.now(player);
+    }
 
     private void doRtp(Player player, World world, boolean bypassCooldown) {
         var optConfig = plugin.getWorldConfigRegistry().get(world.getName());
@@ -261,7 +258,7 @@ public class RtpCommand implements CommandExecutor {
         final boolean firstTrip = config.hasFirstTrip() && !hasTravelled(player, world);
         final WorldConfig searchConfig = firstTrip ? config.firstTrip() : config;
 
-        if (searching.contains(player.getUniqueId())) {
+        if (plugin.getTrips().preparing(player.getUniqueId())) {
             Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
             return;
         }
@@ -275,6 +272,11 @@ public class RtpCommand implements CommandExecutor {
             }
         }
 
+        if (!bypassCooldown && fighting(player)) {
+            ChatPrefix.send(player, identity, msg("combat-blocked"));
+            return;
+        }
+
         VaultHook vault = plugin.getVaultHook();
         if (config.cost() > 0 && vault != null && !player.hasPermission("safertp.bypass.cost")) {
             if (!vault.has(player, config.cost())) {
@@ -285,91 +287,102 @@ public class RtpCommand implements CommandExecutor {
             }
         }
 
-        final World finalWorld = world;
-        plugin.getWarmupManager().start(player,
-            warmupFor(player), () -> {
+        plugin.getTrips().begin(player, warmupFor(player), new Trip.Plan() {
+            @Override
+            public void counting(int secondsLeft) {
+                Texts.actionBar(player, MM.deserialize(msg("rtp-warmup-action-bar")
+                    .replace("<seconds>", String.valueOf(secondsLeft))));
+            }
 
-                final boolean useCache = !firstTrip && plugin.getLocationCache() != null
-                        && plugin.getConfigManager().cacheEnabled();
-                if (!searching.add(player.getUniqueId())) {
-                    Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
-                    return;
-                }
+            @Override
+            public void ready(Trip trip) {
                 Texts.actionBar(player, MM.deserialize(msg("rtp-searching")));
-                CompletableFuture<Location> locationFuture = useCache
-                    ? fromCache(finalWorld, config)
-                    : LocationFinder.findSafe(finalWorld, searchConfig, plugin.getRegionGuard());
-                locationFuture.whenComplete((loc, ex) -> searching.remove(player.getUniqueId()));
-
-                locationFuture.thenAccept(loc -> {
-                    BackLocationStore store = plugin.getBackLocationStore();
-                    if (store != null && plugin.getConfigManager().backEnabled()) {
-                        store.capture(player.getUniqueId(), player.getLocation());
-                    }
-
-                    final boolean charge = config.cost() > 0 && vault != null
-                        && !player.hasPermission("safertp.bypass.cost");
-                    if (charge && !vault.withdraw(player, config.cost())) {
-                        if (store != null) store.clear(player.getUniqueId());
-                        ChatPrefix.send(player, identity,
-                            msg("rtp-not-enough-money").replace("<amount>",
-                                String.format(java.util.Locale.ROOT, "%.2f", config.cost())));
-                        return;
-                    }
-
-                    PaperLib.teleportAsync(player, loc).thenAccept(success -> {
-                        if (!success) {
-                            if (store != null) {
-                                store.clear(player.getUniqueId());
-                            }
-                            if (charge) vault.deposit(player, config.cost());
-                            return;
-                        }
-
-                        if (charge) {
-                            ChatPrefix.send(player, identity,
-                                msg("rtp-cost").replace("<amount>",
-                                    String.format(java.util.Locale.ROOT, "%.2f", config.cost())));
-                        }
-
-                        if (!bypassCooldown) {
-                            int secs = plugin.getCooldownManager().resolvePlayerCooldown(
-                                player, plugin.getWorldConfigRegistry().cooldownFor(world.getName()));
-                            if (secs > 0) {
-                                plugin.getCooldownManager().setCooldown(player.getUniqueId(), secs);
-                            }
-                        }
-
-                        if (firstTrip) {
-                            markTravelled(player, finalWorld);
-                            say(player, msg("rtp-first-trip")
-                                .replace("<max>", String.valueOf(searchConfig.maxRadius())));
-                        }
-
-                        applyArrivalEffects(player, loc);
-
-                        boolean oneLine = firstTrip && !msg("rtp-first-trip").isBlank();
-                        checkBiomeDiscovery(player, loc, oneLine);
-                        if (oneLine) return;
-
-                        say(player,
-                            msg("rtp-success")
-                                .replace("<world>", worldName(finalWorld))
-                                .replace("<x>", String.valueOf(loc.getBlockX()))
-                                .replace("<y>", String.valueOf(loc.getBlockY()))
-                                .replace("<z>", String.valueOf(loc.getBlockZ())));
+                boolean useCache = !firstTrip && plugin.getLocationCache() != null
+                    && plugin.getConfigManager().cacheEnabled();
+                CompletableFuture<Location> found = useCache
+                    ? fromCache(world, config)
+                    : LocationFinder.findSafe(world, searchConfig, plugin.getRegionGuard());
+                found.thenAccept(loc -> leave(trip, loc, world, config, bypassCooldown,
+                        firstTrip ? searchConfig.maxRadius() : 0))
+                    .whenComplete((done, ex) -> {
+                        trip.close();
+                        if (ex != null) failed(player, ex);
                     });
-                }).exceptionally(ex -> {
-                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                    if (cause instanceof NoSafeLocationException nsl) {
-                        warnNoSite(nsl);
-                        ChatPrefix.send(player, identity, msg("rtp-no-safe-location"));
-                    } else {
-                        PluginLog.of(plugin).error("RTP search error", ex);
-                    }
-                    return null;
-                });
-            });
+            }
+
+            @Override
+            public void stopped(Trip.End why) {
+                if (why == Trip.End.LEFT || why == Trip.End.REPLACED) return;
+                Texts.actionBar(player, Component.empty());
+                if (why == Trip.End.MOVED) say(player, msg("rtp-cancelled-move"));
+                if (why == Trip.End.HURT) say(player, msg("rtp-cancelled-damage"));
+            }
+        });
+    }
+
+    private void leave(Trip trip, Location loc, World world, WorldConfig config, boolean bypassCooldown, int firstTripRadius) {
+        Player player = trip.player();
+        if (!trip.open()) return;
+        if (!bypassCooldown && fighting(player)) {
+            ChatPrefix.send(player, identity, msg("combat-blocked"));
+            return;
+        }
+        if (!trip.depart()) return;
+
+        VaultHook vault = plugin.getVaultHook();
+        boolean charge = config.cost() > 0 && vault != null && !player.hasPermission("safertp.bypass.cost");
+        String amount = String.format(java.util.Locale.ROOT, "%.2f", config.cost());
+        if (charge && !vault.withdraw(player, config.cost())) {
+            ChatPrefix.send(player, identity, msg("rtp-not-enough-money").replace("<amount>", amount));
+            return;
+        }
+
+        Location from = player.getLocation();
+        PaperLib.teleportAsync(player, loc).whenComplete((success, ex) -> {
+            if (ex != null || !Boolean.TRUE.equals(success)) {
+                if (charge) vault.deposit(player, config.cost());
+                Texts.actionBar(player, Component.empty());
+                ChatPrefix.send(player, identity, msg("rtp-failed"));
+                return;
+            }
+            if (plugin.getConfigManager().backEnabled()) plugin.getWayBack().save(player.getUniqueId(), from);
+            if (charge) ChatPrefix.send(player, identity, msg("rtp-cost").replace("<amount>", amount));
+            if (!bypassCooldown) {
+                int secs = plugin.getCooldownManager().resolvePlayerCooldown(
+                    player, plugin.getWorldConfigRegistry().cooldownFor(world.getName()));
+                if (secs > 0) plugin.getCooldownManager().setCooldown(player.getUniqueId(), secs);
+            }
+            arrived(player, loc, world, firstTripRadius);
+        });
+    }
+
+    private void arrived(Player player, Location loc, World world, int firstTripRadius) {
+        boolean firstTrip = firstTripRadius > 0;
+        if (firstTrip) {
+            markTravelled(player, world);
+            say(player, msg("rtp-first-trip").replace("<max>", String.valueOf(firstTripRadius)));
+        }
+        applyArrivalEffects(player, loc);
+
+        boolean oneLine = firstTrip && !msg("rtp-first-trip").isBlank();
+        checkBiomeDiscovery(player, loc, oneLine);
+        if (oneLine) return;
+
+        say(player, msg("rtp-success")
+            .replace("<world>", worldName(world))
+            .replace("<x>", String.valueOf(loc.getBlockX()))
+            .replace("<y>", String.valueOf(loc.getBlockY()))
+            .replace("<z>", String.valueOf(loc.getBlockZ())));
+    }
+
+    private void failed(Player player, Throwable ex) {
+        Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+        if (cause instanceof NoSafeLocationException nsl) {
+            warnNoSite(nsl);
+            ChatPrefix.send(player, identity, msg("rtp-no-safe-location"));
+        } else {
+            PluginLog.of(plugin).error("RTP search error", ex);
+        }
     }
 
     private CompletableFuture<Location> fromCache(World world, WorldConfig config) {

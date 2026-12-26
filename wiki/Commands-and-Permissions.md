@@ -22,7 +22,7 @@ Starts a random-teleport request in your **current** world. The flow:
 
 1. World, cooldown and cost are validated.
 2. A warmup countdown begins (default 5 seconds) — a Title shows the seconds left.
-3. Moving or taking damage during the warmup **cancels** the teleport.
+3. Moving during the warmup **cancels** the teleport. A hit cancels it during the warmup and while the spot is being searched.
 4. SafeRTP picks a random point in the configured annulus, async-loads the chunk, runs the [safety checks](Configuration#-safety-checks-explained), and tries again up to `max-attempts` times.
 5. On success you're teleported, charged (if `cost > 0`), and put on cooldown.
 
@@ -84,6 +84,7 @@ Re-reads all three config files without restarting. New radius / cooldown / cost
 |------------|-------------|---------|
 | `safertp.bypass.cooldown` | Never put on cooldown after a successful RTP | `op` |
 | `safertp.bypass.cost` | Vault cost is never charged | `op` |
+| `safertp.bypass.combat` | Use `/rtp` while fighting (`combat.ask-plugins`) | `op` |
 
 ### Per-Player Cooldown Tiers
 

@@ -56,6 +56,10 @@ menu:
 Un título que pinta su propio fondo (glifo del pack, `<lang_or>`, `<font>`) quita el marco de cristal
 (tts-sdk 0.13.5).
 
+## ⚔️ Combate (`combat:`)
+
+`combat.ask-plugins: true` niega `/rtp` y `/rtp back` mientras CombatLogger, CombatLogX, PvPManager o DeluxeCombat digan que el jugador está peleando. `safertp.bypass.combat` y `/rtp other` se lo saltan. Con `false` no se pregunta nunca.
+
 ## 🌍 worlds.yml
 
 El corazón de SafeRTP. Define qué mundos tienen RTP habilitado y cómo se elige la ubicación aleatoria.

@@ -1,15 +1,15 @@
 package com.ttsstudio.safertp.manager;
 
+import com.ttsstudio.sdk.travel.Until;
 import org.bukkit.entity.Player;
 
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class CooldownManager {
 
     private static final String DEFAULT_KEY = "rtp";
 
-    private final ConcurrentHashMap<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Until<String> cooldowns = new Until<>();
 
     public void setCooldown(UUID uuid, long seconds) {
         setCooldown(uuid, DEFAULT_KEY, seconds);
@@ -28,18 +28,11 @@ public class CooldownManager {
     }
 
     public void setCooldown(UUID uuid, String key, long seconds) {
-        cooldowns.put(composite(uuid, key), System.currentTimeMillis() + seconds * 1000L);
+        cooldowns.grant(composite(uuid, key), seconds * 1000L);
     }
 
     public long getRemainingSeconds(UUID uuid, String key) {
-        Long expiry = cooldowns.get(composite(uuid, key));
-        if (expiry == null) return 0L;
-        long remaining = (expiry - System.currentTimeMillis() + 999) / 1000L;
-        if (remaining <= 0) {
-            cooldowns.remove(composite(uuid, key));
-            return 0L;
-        }
-        return remaining;
+        return cooldowns.secondsLeft(composite(uuid, key));
     }
 
     public boolean isOnCooldown(UUID uuid, String key) {
@@ -47,7 +40,7 @@ public class CooldownManager {
     }
 
     public void clearCooldown(UUID uuid, String key) {
-        cooldowns.remove(composite(uuid, key));
+        cooldowns.end(composite(uuid, key));
     }
 
     private static String composite(UUID uuid, String key) {

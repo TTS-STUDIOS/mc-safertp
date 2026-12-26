@@ -3,9 +3,8 @@ package com.ttsstudio.safertp.listener;
 import com.ttsstudio.safertp.SafeRtpPlugin;
 import com.ttsstudio.sdk.PluginIdentity;
 import com.ttsstudio.sdk.chat.ChatPrefix;
-import org.bukkit.entity.Entity;
+import com.ttsstudio.sdk.compat.FightClock;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -30,14 +29,13 @@ public final class ArrivalShieldListener implements Listener {
         if (!(event.getEntity() instanceof Player player)) return;
         DamageCause cause = event.getCause();
         if (cause == DamageCause.VOID || cause == DamageCause.SUICIDE || cause.name().equals("KILL")) return;
-        if (plugin.getArrivalShield().isProtected(player.getUniqueId())) event.setCancelled(true);
+        if (plugin.getArrivalShield().active(player.getUniqueId())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onAttack(EntityDamageByEntityEvent event) {
-        Entity d = event.getDamager();
-        if (d instanceof Projectile p && p.getShooter() instanceof Entity shooter) d = shooter;
-        if (!(d instanceof Player attacker)) return;
+        Player attacker = FightClock.attacker(event.getDamager());
+        if (attacker == null) return;
         if (event.getEntity() == attacker) return;
         if (plugin.getArrivalShield().end(attacker.getUniqueId())) {
             ChatPrefix.send(attacker, identity, plugin.getMessagesConfig()

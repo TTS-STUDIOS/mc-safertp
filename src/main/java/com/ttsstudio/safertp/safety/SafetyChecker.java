@@ -2,6 +2,7 @@ package com.ttsstudio.safertp.safety;
 
 import com.ttsstudio.safertp.config.WorldConfig;
 import com.ttsstudio.safertp.integration.RegionGuard;
+import com.ttsstudio.sdk.travel.SafeSpot;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -12,11 +13,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Set;
 
 public final class SafetyChecker {
-
-    public static final Set<String> DANGEROUS_FLOOR = Set.of(
-        "LAVA", "FIRE", "MAGMA_BLOCK", "CAMPFIRE", "SOUL_FIRE",
-        "CACTUS", "SWEET_BERRY_BUSH", "WITHER_ROSE", "POWDER_SNOW"
-    );
 
     public static final Set<String> DANGEROUS_NEIGHBOUR = Set.of(
         "LAVA", "FIRE", "SOUL_FIRE", "CACTUS", "MAGMA_BLOCK"
@@ -53,7 +49,7 @@ public final class SafetyChecker {
         if (!isPassable(feet.getType())) return fail(w, "blocked");
         if (!isPassable(head.getType())) return fail(w, "blocked");
         if (!floor.getType().isSolid()) return fail(w, "no-floor");
-        if (DANGEROUS_FLOOR.contains(floor.getType().name())) return fail(w, "hazard-floor");
+        if (SafeSpot.HURTS.contains(floor.getType().name())) return fail(w, "hazard-floor");
 
         for (int[] d : SIDES) {
             if (DANGEROUS_NEIGHBOUR.contains(feet.getRelative(d[0], 0, d[1]).getType().name())) return fail(w, "hazard-side");

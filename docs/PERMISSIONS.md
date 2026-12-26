@@ -7,6 +7,7 @@
 | `safertp.world.<name>` | `true` | Use RTP in the named world (set it to false to close a world) |
 | `safertp.bypass.cooldown` | `op` | Skip cooldown entirely |
 | `safertp.bypass.cost` | `op` | Skip economy cost |
+| `safertp.bypass.combat` | `op` | Use `/rtp` while fighting |
 | `safertp.cooldown.<seconds>` | — | Override cooldown to `<seconds>` (lowest granted value wins) |
 
 ## Cooldown Tiers Example

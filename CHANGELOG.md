@@ -6,6 +6,18 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+### Added
+- `combat.ask-plugins` (on by default): `/rtp` and `/rtp back` are refused while CombatLogger, CombatLogX, PvPManager or DeluxeCombat says the player is fighting. `safertp.bypass.combat` and `/rtp other` skip it. Message: `combat-blocked`.
+- `rtp-failed`: the player is told when another plugin or the server refuses the teleport. Before, nothing was said.
+
+### Fixed
+- A hit while the spot was still being searched did not stop the trip, so `/rtp` worked as an escape. Now it stops it and nothing is charged. With `warmup-seconds: 0` a hit still does not stop it.
+- A trip that failed erased the previous `/rtp back` spot.
+- `/rtp` no longer lands on a soul campfire.
+
+### Changed
+- The countdown, `/rtp back`, the cooldowns and the arrival shield come from tts-sdk 0.30.0, shared with SmartHomes.
+
 ## [1.10.3] — 2026-12-25
 
 ### Fixed

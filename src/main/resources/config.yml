@@ -56,6 +56,15 @@ min-playtime-hours: {}
 #  world_the_end: 20
 
 # ============================================================
+# COMBAT
+# ============================================================
+# /rtp and /rtp back are refused while CombatLogger, CombatLogX, PvPManager or
+# DeluxeCombat (whichever is installed) says the player is fighting.
+# safertp.bypass.combat and /rtp other skip it. false = never ask.
+combat:
+  ask-plugins: true
+
+# ============================================================
 # BACK COMMAND  (v1.1.0)
 # ============================================================
 # Lets players undo their last /rtp with /rtp back.

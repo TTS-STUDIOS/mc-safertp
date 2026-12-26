@@ -11,6 +11,7 @@ import com.ttsstudio.sdk.chat.ChatPrefix;
 import com.ttsstudio.sdk.compat.PluginLog;
 import io.papermc.lib.PaperLib;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -73,42 +74,41 @@ public final class PortalRtpListener implements Listener {
             player.setVelocity(player.getLocation().getDirection().setY(0).multiply(-0.8).setY(0.35));
             return;
         }
-        if (!rtp.beginSearch(player.getUniqueId())) return;
+        if (plugin.getTrips().open(player.getUniqueId())) return;
 
         ChatPrefix.send(player, identity, msg("portal-rtp-searching"));
-        LocationFinder.findSafe(target, worldCfg.get(), plugin.getRegionGuard())
-            .whenComplete((l, e) -> rtp.endSearch(player.getUniqueId()))
-            .thenAccept(loc -> {
-                var store = plugin.getBackLocationStore();
-                if (store != null && plugin.getConfigManager().backEnabled()) {
-                    store.capture(player.getUniqueId(), player.getLocation());
-                }
-                PaperLib.teleportAsync(player, loc, PlayerTeleportEvent.TeleportCause.NETHER_PORTAL)
-                .thenAccept(success -> {
-                    if (!success) {
-                        if (store != null) store.clear(player.getUniqueId());
-                        return;
+        plugin.getTrips().begin(player, 0, trip ->
+            LocationFinder.findSafe(target, worldCfg.get(), plugin.getRegionGuard())
+                .thenAccept(loc -> {
+                    if (!trip.depart()) return;
+                    Location origin = player.getLocation();
+                    PaperLib.teleportAsync(player, loc, PlayerTeleportEvent.TeleportCause.NETHER_PORTAL)
+                        .thenAccept(success -> {
+                            if (!success) return;
+                            if (plugin.getConfigManager().backEnabled()) {
+                                plugin.getWayBack().save(player.getUniqueId(), origin);
+                            }
+                            if (!player.hasPermission("safertp.bypass.cooldown") && redirect.cooldownSeconds() > 0) {
+                                cooldowns.setCooldown(player.getUniqueId(), COOLDOWN_KEY, redirect.cooldownSeconds());
+                            }
+                            rtp.applyArrivalEffects(player, loc);
+                            ChatPrefix.send(player, identity,
+                                msg("portal-rtp-success")
+                                    .replace("<x>", String.valueOf(loc.getBlockX()))
+                                    .replace("<y>", String.valueOf(loc.getBlockY()))
+                                    .replace("<z>", String.valueOf(loc.getBlockZ())));
+                        });
+                })
+                .whenComplete((done, ex) -> {
+                    trip.close();
+                    if (ex == null) return;
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    if (cause instanceof NoSafeLocationException) {
+                        ChatPrefix.send(player, identity, msg("portal-rtp-no-safe-location"));
+                    } else {
+                        PluginLog.of(plugin).error("portal-rtp search error", ex);
                     }
-                    if (!player.hasPermission("safertp.bypass.cooldown") && redirect.cooldownSeconds() > 0) {
-                        cooldowns.setCooldown(player.getUniqueId(), COOLDOWN_KEY, redirect.cooldownSeconds());
-                    }
-                    rtp.applyArrivalEffects(player, loc);
-                    ChatPrefix.send(player, identity,
-                        msg("portal-rtp-success")
-                            .replace("<x>", String.valueOf(loc.getBlockX()))
-                            .replace("<y>", String.valueOf(loc.getBlockY()))
-                            .replace("<z>", String.valueOf(loc.getBlockZ())));
-                });
-            })
-            .exceptionally(ex -> {
-                Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                if (cause instanceof NoSafeLocationException) {
-                    ChatPrefix.send(player, identity, msg("portal-rtp-no-safe-location"));
-                } else {
-                    PluginLog.of(plugin).error("portal-rtp search error", ex);
-                }
-                return null;
-            });
+                }));
     }
 
     private String msg(String key) {
